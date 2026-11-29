@@ -78,8 +78,8 @@ export default function HousingPage() {
           <span className="text-slate-500">Quarterly and reference datasets; not live market data</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <section className="solid-card metric-card bg-white border border-line p-5">
+        <div className="lime-lead grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="lime-lead solid-card metric-card bg-white border border-line p-5">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Latest resale median period</div>
             <div className="text-2xl font-bold text-slate-900">{report.kpis.latest_median_resale_period || "Unavailable"}</div>
             <div className="mt-1 text-xs text-slate-500">From the town and flat-type dataset</div>
@@ -117,7 +117,7 @@ export default function HousingPage() {
             {trend.length ? <div className="space-y-2">
               {trend.slice(-16).map((r) => <div key={r.period} className="grid grid-cols-[68px_1fr_100px] items-center gap-3 text-xs">
                 <span className="text-slate-600">{r.period}</span>
-                <div className="h-5 rounded bg-slate-100"><div className="h-5 rounded bg-purple-500" style={{ width: `${Math.max(2, (r.mean_of_town_flat_medians / maxTrend) * 100)}%` }}/></div>
+                <div className="h-5 rounded bg-slate-100"><div className="h-5 rounded bg-card" style={{ width: `${Math.max(2, (r.mean_of_town_flat_medians / maxTrend) * 100)}%` }}/></div>
                 <span className="text-right tabular-nums text-slate-700">{money(r.mean_of_town_flat_medians)}</span>
               </div>)}
             </div> : <p className="text-sm text-slate-500">No usable resale trend rows were returned.</p>}
@@ -159,9 +159,9 @@ export default function HousingPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {forecastPoints.map((fp: HousingForecastPoint) => (
-                  <div key={`${fp.town}|${fp.flat_type}`} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div key={`${fp.town}|${fp.flat_type}`} className="slate-card rounded-xl border border-slate-200 bg-white p-4">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-purple-600">{fp.town}</span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-secondary">{fp.town}</span>
                       <span className="text-xs text-slate-500">{fp.flat_type}</span>
                     </div>
                     <div className="text-2xl font-bold text-slate-900">{money(fp.predicted_price)}</div>
@@ -203,12 +203,12 @@ export default function HousingPage() {
           <section className="card-panel rounded-xl p-5">
             <header className="card-panel-header"><h2 className="font-semibold text-slate-900">Housing stock and dwelling composition</h2></header>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Property inventory rows</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.hdb_property_records)}</div></div>
-              <div className="rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Units summed in returned records</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.total_dwelling_units_in_records)}</div></div>
+              <div className="slate-card rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Property inventory rows</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.hdb_property_records)}</div></div>
+              <div className="slate-card rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Units summed in returned records</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.total_dwelling_units_in_records)}</div></div>
             </div>
             <p className="mt-3 text-xs text-slate-500">{report.housing_stock.note || "Source status unavailable."}</p>
             <h3 className="mb-2 mt-5 text-sm font-medium text-slate-900">Inventory units by source town label</h3>
-            <div className="mt-3 max-h-64 space-y-2 overflow-auto">{report.housing_stock.town_unit_counts.slice().sort((a, b) => b.units - a.units).slice(0, 15).map((r) => <div key={r.town} className="grid grid-cols-[120px_1fr_70px] items-center gap-2 text-xs"><span className="truncate text-slate-500">{r.town}</span><div className="h-3 rounded bg-slate-100"><div className="h-3 rounded bg-purple-500" style={{ width: `${Math.max(1, r.units / Math.max(1, ...report.housing_stock.town_unit_counts.map((x) => x.units)) * 100)}%` }} /></div><span className="text-right">{integer(r.units)}</span></div>)}</div>
+            <div className="mt-3 max-h-64 space-y-2 overflow-auto">{report.housing_stock.town_unit_counts.slice().sort((a, b) => b.units - a.units).slice(0, 15).map((r) => <div key={r.town} className="grid grid-cols-[120px_1fr_70px] items-center gap-2 text-xs"><span className="truncate text-slate-500">{r.town}</span><div className="h-3 rounded bg-slate-100"><div className="h-3 rounded bg-card" style={{ width: `${Math.max(1, r.units / Math.max(1, ...report.housing_stock.town_unit_counts.map((x) => x.units)) * 100)}%` }} /></div><span className="text-right">{integer(r.units)}</span></div>)}</div>
           </section>
           <section className="card-panel rounded-xl p-5">
             <header className="card-panel-header"><h2 className="font-semibold text-slate-900">Rental, private market, vacancy & supply</h2></header>
@@ -232,7 +232,7 @@ export default function HousingPage() {
         <section className="card-panel rounded-xl p-5">
           <header className="card-panel-header"><h2 className="font-semibold text-slate-900">Housing Intelligence</h2></header>
           <p className="mt-3 mb-4 text-sm text-slate-500">Source-grounded prompts. Answers below are derived from the structured HousingReport; unavailable data is identified explicitly.</p>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{report.insights.map((x) => <div key={x.question} className="rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="text-sm font-semibold text-secondary">{x.question}</div><p className="mt-2 text-sm text-slate-600">{x.answer}</p><div className="mt-1 text-xs text-slate-600">Data kind: {x.data_kind}</div></div>)}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{report.insights.map((x) => <div key={x.question} className="slate-card rounded-lg border border-slate-200 bg-slate-50 p-4"><div className="text-sm font-semibold text-secondary">{x.question}</div><p className="mt-2 text-sm text-slate-600">{x.answer}</p><div className="mt-1 text-xs text-slate-600">Data kind: {x.data_kind}</div></div>)}</div>
         </section>
 
         <section className="card-panel rounded-xl p-5">

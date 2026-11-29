@@ -15,6 +15,7 @@ from langgraph.graph import END, StateGraph
 # Local imports (new location)
 from backend.app.mobility.traffic.data import TrafficReport, ZoneReport, IncidentReport
 from backend.app.mobility.traffic.geo_zones import get_all_zones
+from backend.app.mobility.traffic import predictor as traffic_predictor
 from backend.app.mobility.traffic.predictor import TrafficPredictor, LinkPrediction
 
 log = logging.getLogger(__name__)
@@ -94,6 +95,15 @@ def classify_overall_status(avg_speed: Optional[float], incident_count: int = 0)
 def load_predictions(state: TrafficAgentState) -> TrafficAgentState:
     """Load real-time XGBoost predictions from live traffic observations."""
     log.info("Loading real-time traffic predictions via TrafficPredictor (CSV-backed)...")
+
+    if not traffic_predictor.FORECAST_ENABLED:
+        # No service start and no static CSV fallback: both are this model's
+        # output. Zone reports still carry the live observed speeds.
+        state.warnings.append(traffic_predictor.FORECAST_WITHHELD_REASON)
+        return state
+
+    # Reports that use the forecast carry the same caveat as the page.
+    state.warnings.append(traffic_predictor.FORECAST_WARNING)
     
     try:
         # Consume the shared PredictionBundle from TrafficPredictionService:
@@ -327,7 +337,8 @@ def load_live_speeds(state: TrafficAgentState) -> TrafficAgentState:
         zone_speeds: Dict[str, List[float]] = {}
         for seg in snapshot.segments:
             zone_id = seg.zone_id
-            if zone_id and seg.speed_midpoint is not None:
+            if (zone_id and seg.speed_midpoint is not None
+                    and seg.speed_midpoint <= traffic_predictor.MAX_PLAUSIBLE_KMH):
                 zone_speeds.setdefault(zone_id, []).append(seg.speed_midpoint)
         
         live_zone_speeds = {}

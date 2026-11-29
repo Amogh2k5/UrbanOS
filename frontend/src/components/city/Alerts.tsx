@@ -114,7 +114,7 @@ export default function Alerts({ alerts, onDismiss }: Props) {
         {sortedAlerts.map((alert, index) => (
           <li
             key={alert.id || `${alert.domain}-${index}`}
-            className="group rounded-lg border border-slate-200 bg-white p-3 transition-shadow hover:shadow-sm"
+            className="slate-card group rounded-lg border border-slate-200 bg-white p-3 transition-shadow hover:shadow-sm"
           >
             <div className="flex flex-wrap items-start gap-3">
               <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center">

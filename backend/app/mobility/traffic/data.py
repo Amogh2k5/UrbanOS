@@ -769,6 +769,47 @@ class TrafficObservationCSVStore:
          
         return [self._row_to_obs(row) for _, row in filtered.iterrows()]
 
+    def get_latest_history_frame(
+        self, limit_per_link: int = 7
+    ) -> Tuple[Optional[str], pd.DataFrame]:
+        """Column-wise form of get_latest_snapshot() + get_link_history().
+
+        Returns ``(latest_timestamp, history)`` for every link present in the
+        latest snapshot, or ``(None, empty frame)`` when there is no data. It
+        holds the same rows and values as the two object-returning methods, but
+        does not build one TrafficObservation per row: on the production CSV
+        (about a million rows) that took well over a minute.
+        """
+        if self._df is None or self._df.empty:
+            return None, pd.DataFrame()
+
+        df = self._df
+        latest_ts = df["observed_at"].max()
+        latest_links = df.loc[df["observed_at"] == latest_ts, "link_id"]
+        history = (
+            df[df["link_id"].isin(latest_links)]
+            .sort_values(["link_id", "observed_at"], ascending=[True, False])
+            .groupby("link_id")
+            .head(limit_per_link)
+        )
+
+        # Mirror the type conversions in _row_to_obs().
+        out = pd.DataFrame(index=history.index)
+        for col in ("observed_at", "link_id"):
+            out[col] = history[col]
+        for col in ("road_name", "road_category"):
+            out[col] = history[col].map(str)
+        out["speed_band"] = history["speed_band"].astype("int64")
+        for col in (
+            "minimum_speed", "maximum_speed", "speed_midpoint",
+            "start_latitude", "start_longitude", "end_latitude", "end_longitude",
+        ):
+            out[col] = history[col].astype("float64")
+        for col in ("zone_id", "zone_name"):
+            out[col] = history[col].map(str, na_action="ignore").astype(object)
+            out.loc[history[col].isna(), col] = None
+        return latest_ts, out.reset_index(drop=True)
+
     # Stub methods for compatibility (not used by predictor)
     def upsert_observations(self, observations: List[TrafficObservation]) -> Tuple[int, int]:
         raise NotImplementedError("CSV store is read-only")

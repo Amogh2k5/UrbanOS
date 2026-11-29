@@ -5,6 +5,7 @@ import { useMemo, useState, useCallback } from 'react';
 import Map, { Source, Layer, Marker, NavigationControl } from 'react-map-gl/maplibre';
 import type { FillLayerSpecification, LineLayerSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '@/components/map/maplibreWorker';
 import { useAppStore } from '@/store';
 import ZoneInspector from './ZoneInspector';
 import MapLegend from './MapLegend';

@@ -15,7 +15,7 @@
  *
  * No intelligence logic lives here. Every value rendered comes from the API.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   fetchCityReport,
   fetchOverviewCity,
@@ -95,6 +95,19 @@ export default function OverviewPage() {
       cancelled = true;
     };
   }, [load]);
+
+  // Slow sources can miss the first summary's time budget while still loading
+  // in the background, so read once more when a card came back empty.
+  const retried = useRef(false);
+  useEffect(() => {
+    const missing = overview?.modules?.some((m) => m.data_state === "unavailable");
+    if (!missing || retried.current) return;
+    const timer = setTimeout(() => {
+      retried.current = true;
+      void load();
+    }, 45_000);
+    return () => clearTimeout(timer);
+  }, [overview, load]);
 
   const requestCityReport = useCallback(async () => {
     setReportLoading(true);
@@ -226,6 +239,7 @@ export default function OverviewPage() {
         {/* 3. Domain Performance */}
         <DomainKpiGrid
           modules={overview?.modules}
+          loading={overviewLoading}
           domainsWithFindings={domainsWithFindings}
           onOpenInsight={(id) => setInsightDomain(id)}
         />

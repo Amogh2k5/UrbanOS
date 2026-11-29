@@ -40,6 +40,8 @@ from backend.app.mobility.traffic.api import TrafficSpeedBandsV2ApiClient, Traff
 from backend.app.environment.flood.api import FloodAlertsApiClient, FloodAlertsSnapshot
 from backend.app.mobility.traffic.data import collect_traffic_once, get_collection_stats, TrafficCollector
 from backend.app.mobility.traffic.prediction_service import get_traffic_prediction_service
+from backend.app.mobility.traffic import predictor as traffic_predictor
+from backend.app import data_refresh
 from backend.app.environment.pm25.predictor import PM25Predictor, _IngestCache
 from backend.app.environment.weather.data import collect_weather_once, get_weather_collection_stats, WeatherForecastCollector, WeatherForecastStore
 from backend.app.environment.weather.scheduler import WeatherScheduler, run_weather_scheduler
@@ -183,6 +185,7 @@ def _build_app() -> FastAPI:
         # on every frontend request. Historical lookups (?date=...) still go
         # through the adapter directly.
         if date is None:
+            app.state.pm25_live_service.refresh_if_stale()
             snap = app.state.pm25_live_service.snapshot()
             if snap is not None:
                 return snap.to_dict()
@@ -423,6 +426,14 @@ def _build_app() -> FastAPI:
             # Current prediction: use collected live weather data
             weather_store = app.state.weather_store
             pm25_store = app.state.pm25_store
+            if data_refresh.refresh_enabled():
+                # Fetch missing inputs before judging whether they are usable.
+                latest = weather_store.get_latest_forecast_timestamp()
+                if latest is None or (now_sg - pd.Timestamp(latest)).total_seconds() > 86400:
+                    data_refresh.weather_forecast.run(app.state.weather_collector)
+                if (data_refresh.pm25_history_hours(pm25_store)
+                        < data_refresh.PM25_MIN_HISTORY_HOURS):
+                    data_refresh.pm25_history.run(pm25_store)
             latest_forecast_ts = weather_store.get_latest_forecast_timestamp()
     
             if latest_forecast_ts is None:
@@ -490,6 +501,22 @@ def _build_app() -> FastAPI:
                         ),
                         "latest_pm25_observation": latest_pm25_obs_ts,
                         "staleness_threshold_days": PM25_STALENESS_DAYS,
+                        "current_time_sg": now_sg.isoformat(),
+                    }
+                )
+
+            # A fresh latest reading is not enough: the features look back over
+            # several days of hourly readings.
+            history_hours = data_refresh.pm25_history_hours(pm25_store)
+            if history_hours < data_refresh.PM25_MIN_HISTORY_HOURS:
+                raise HTTPException(
+                    status_code=503,
+                    detail={
+                        "error": "Prediction unavailable: PM2.5 history is incomplete",
+                        "message": (
+                            f"Only {history_hours} of the last {data_refresh.PM25_HISTORY_HOURS} "
+                            "hours of PM2.5 readings are available."
+                        ),
                         "current_time_sg": now_sg.isoformat(),
                     }
                 )
@@ -568,6 +595,15 @@ def _build_app() -> FastAPI:
             - list of link predictions with current/predicted speed
             - division aggregation (8 zones)
         """
+        if not traffic_predictor.FORECAST_ENABLED:
+            # Checked before the prediction service starts, so nothing is loaded.
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "message": traffic_predictor.FORECAST_WITHHELD_REASON,
+                    "reason": "forecast_withheld",
+                },
+            )
         try:
             import asyncio
 
@@ -690,6 +726,7 @@ def _build_app() -> FastAPI:
                 "prediction_horizon_minutes": 5,
                 "model": "xgboost",
                 "is_ml_model": True,
+                "reliability_warning": traffic_predictor.FORECAST_WARNING,
                 "source": "live_lta_observations",
                 "diagnostics": diagnostics,
                 "link_predictions": [

@@ -598,75 +598,75 @@ def run_forecast_pipeline() -> Dict[str, Any]:
                 best_model = rf_model
                 best_model_name = "random_forest"
                 log.info(f"Random Forest beat baseline: MAE={rf_mae:.2f}")
-            except ImportError:
-                pass
+        except ImportError:
+            pass
             
-            # Try XGBoost
-            try:
-                xgb_model = train_xgboost_model(X, y)
-                if xgb_model:
-                    xgb_result = walk_forward_validation(
-                        X, y,
-                        lambda X_tr, y_tr: train_xgboost_model(X_tr, y_tr),
-                        initial_train_size=24,
-                        step_size=6,  # Larger step for faster validation
-                        horizon=1,
-                    )
-                    xgb_mae = xgb_result["metrics"].get("mae", np.inf)
+        # Try XGBoost
+        try:
+            xgb_model = train_xgboost_model(X, y)
+            if xgb_model:
+                xgb_result = walk_forward_validation(
+                    X, y,
+                    lambda X_tr, y_tr: train_xgboost_model(X_tr, y_tr),
+                    initial_train_size=24,
+                    step_size=6,  # Larger step for faster validation
+                    horizon=1,
+                )
+                xgb_mae = xgb_result["metrics"].get("mae", np.inf)
                     
-                    if xgb_mae < best_mae:
-                        best_mae = xgb_mae
-                        best_model = xgb_model
-                        best_model_name = "xgboost"
-                        log.info(f"XGBoost beat baseline: MAE={xgb_mae:.2f}")
-                except ImportError:
-                    pass
+                if xgb_mae < best_mae:
+                    best_mae = xgb_mae
+                    best_model = xgb_model
+                    best_model_name = "xgboost"
+                    log.info(f"XGBoost beat baseline: MAE={xgb_mae:.2f}")
+        except ImportError:
+            pass
         
-        # Generate forecast for next month
-        last_date = dataset.national_peak_demand.index[-1]
-        next_month = last_date + pd.DateOffset(months=1)
-        target_period = next_month.strftime("%Y-%m")
+    # Generate forecast for next month
+    last_date = dataset.national_peak_demand.index[-1]
+    next_month = last_date + pd.DateOffset(months=1)
+    target_period = next_month.strftime("%Y-%m")
         
-        if best_model_name == "seasonal_naive":
-            # Use seasonal naive
-            baseline.fit(dataset.national_peak_demand["demand_mw"])
-            pred = baseline.predict(horizon=1)[0]
-            model_name = "seasonal_naive"
-        else:
-            # Use best ML model
-            X_latest = create_features(dataset.national_peak_demand, target_col="demand_mw").iloc[[-1]]
-            pred = best_model.predict(X_latest)[0]
-            model_name = "random_forest"  # or "xgboost"
+    if best_model_name == "seasonal_naive":
+        # Use seasonal naive
+        baseline.fit(dataset.national_peak_demand["demand_mw"])
+        pred = baseline.predict(horizon=1)[0]
+        model_name = "seasonal_naive"
+    else:
+        # Use best ML model
+        X_latest = create_features(dataset.national_peak_demand, target_col="demand_mw").iloc[[-1]]
+        pred = best_model.predict(X_latest)[0]
+        model_name = "random_forest"  # or "xgboost"
         
-        log.info(f"National forecast for {target_period} = {pred:.1f} MW (model: {best_model_name}, MAE: {best_mae:.1f})")
+    log.info(f"National forecast for {target_period} = {pred:.1f} MW (model: {best_model_name}, MAE: {best_mae:.1f})")
         
-        return {
-            "national_forecast": {
-                "target_period": target_period,
-                "predicted_demand_mw": float(pred),
-                "model_name": best_model_name,
-                "baseline_mae": float(baseline_mae) if not np.isnan(baseline_mae) else None,
-                "model_mae": float(best_mae) if not np.isnan(best_mae) else None,
-                "generated_at": datetime.now(SG).isoformat(),
-            },
-            "metadata": {
-                "source": "data.gov.sg official peak demand dataset",
-                "data_period": f"{dataset.national_peak_demand.index.min().strftime('%Y-%m')} to {dataset.national_peak_demand.index.max().strftime('%Y-%m')}",
-                "note": "National peak system demand forecast. No official regional electricity demand data available from EMA.",
-                "model_name": best_model_name,
-                "baseline_mae": float(baseline_mae) if not np.isnan(baseline_mae) else None,
-                "model_mae": float(best_mae) if not np.isnan(best_mae) else None,
-                "data_freshness": datetime.now(SG).isoformat(),
-                "limitations": [
-                    "Based on national peak system demand data from EMA (data.gov.sg)",
-                    "Monthly granularity only (no half-hourly data available)",
-                    "Data ends July 2021 - not current",
-                    "No official regional electricity demand data available from EMA",
-                    "Forecast is for national peak system demand, not regional consumption"
-                ]
-            },
+    return {
+        "national_forecast": {
+            "target_period": target_period,
+            "predicted_demand_mw": float(pred),
+            "model_name": best_model_name,
+            "baseline_mae": float(baseline_mae) if not np.isnan(baseline_mae) else None,
+            "model_mae": float(best_mae) if not np.isnan(best_mae) else None,
             "generated_at": datetime.now(SG).isoformat(),
-        }
+        },
+        "metadata": {
+            "source": "data.gov.sg official peak demand dataset",
+            "data_period": f"{dataset.national_peak_demand.index.min().strftime('%Y-%m')} to {dataset.national_peak_demand.index.max().strftime('%Y-%m')}",
+            "note": "National peak system demand forecast. No official regional electricity demand data available from EMA.",
+            "model_name": best_model_name,
+            "baseline_mae": float(baseline_mae) if not np.isnan(baseline_mae) else None,
+            "model_mae": float(best_mae) if not np.isnan(best_mae) else None,
+            "data_freshness": datetime.now(SG).isoformat(),
+            "limitations": [
+                "Based on national peak system demand data from EMA (data.gov.sg)",
+                "Monthly granularity only (no half-hourly data available)",
+                "Data ends July 2021 - not current",
+                "No official regional electricity demand data available from EMA",
+                "Forecast is for national peak system demand, not regional consumption"
+            ]
+        },
+        "generated_at": datetime.now(SG).isoformat(),
+    }
 
 
 # =============================================================================
@@ -805,6 +805,6 @@ if __name__ == "__main__":
     
     # Generate forecast
     forecast_result = run_forecast_pipeline()
-    print("\nForecasts:")
-    for zone, fc in forecast_result["forecasts"].items():
-        print(f"  {zone}: {fc.predicted_demand_mw:.1f} MW for {fc.target_period} (model: {fc.model_name})")
+    fc = forecast_result["national_forecast"]
+    print("\nForecast:")
+    print(f"  national: {fc['predicted_demand_mw']:.1f} MW for {fc['target_period']} (model: {fc['model_name']})")

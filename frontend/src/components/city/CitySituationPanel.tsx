@@ -152,7 +152,7 @@ function DomainAssessments({ report }: { report: CitySituationReport }) {
         {entries.map((entry) => (
           <li
             key={entry.id}
-            className="rounded-lg border border-slate-200 bg-white p-4 text-sm"
+            className="slate-card rounded-lg border border-slate-200 bg-white p-4 text-sm"
           >
             <div className="flex items-start justify-between gap-3 mb-2">
               <span className="font-medium text-slate-800">{entry.name}</span>

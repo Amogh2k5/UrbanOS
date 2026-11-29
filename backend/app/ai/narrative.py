@@ -211,7 +211,9 @@ def build_narrative_input(report: Any) -> Optional[NarrativeInput]:
             domain=name,
             available=bool(ds.get("available")),
             status=ds.get("overall_status"),
-            risk=ds.get("overall_risk"),
+            # Some domains (e.g. flood) report only ``risk_level``. It is
+            # equally the coordinator's own value, so it must count as evidence.
+            risk=ds.get("overall_risk") or ds.get("risk_level"),
             key_metrics=ds.get("key_metrics") or {},
             affected_zones=[str(z) for z in (ds.get("affected_zones") or [])],
             limitations=[str(x) for x in (ds.get("limitations") or [])][:2],
@@ -414,7 +416,8 @@ def deterministic_summary_from_domains(domain_status: Optional[Dict[str, Any]]) 
     if not domain_status:
         return None
 
-    available: List[str] = []
+    by_status: Dict[str, List[str]] = {}
+    unassessed: List[str] = []
     unavailable: List[str] = []
 
     for name in sorted(domain_status):
@@ -423,19 +426,24 @@ def deterministic_summary_from_domains(domain_status: Optional[Dict[str, Any]]) 
         if not dumped.get("available"):
             unavailable.append(str(name))
             continue
-        status = dumped.get("overall_status") or dumped.get("overall_risk")
-        available.append(f"{name}: {status}" if status
-                         else f"{name}: assessed, no status reported")
+        status = str(dumped.get("overall_status") or dumped.get("overall_risk") or "").upper()
+        if status in ("", "UNKNOWN", "UNAVAILABLE"):
+            unassessed.append(str(name))
+        else:
+            by_status.setdefault(status, []).append(str(name))
 
-    if not available and not unavailable:
+    if not by_status and not unassessed and not unavailable:
         return None
 
     parts = [
         "City assessment pending: the City Coordinator has not produced a "
         "city-level assessment yet, so no city status or risk level is claimed."
     ]
-    if available:
-        parts.append("Domains reporting: " + "; ".join(available) + ".")
+    # Anything that needs attention comes first; normal domains come last.
+    for status in sorted(by_status, key=lambda s: (s == "NORMAL", s)):
+        parts.append(f"{status.capitalize()}: " + ", ".join(by_status[status]) + ".")
+    if unassessed:
+        parts.append("Reporting data without a status: " + ", ".join(unassessed) + ".")
     if unavailable:
         parts.append(
             "Could not be assessed: " + ", ".join(unavailable)

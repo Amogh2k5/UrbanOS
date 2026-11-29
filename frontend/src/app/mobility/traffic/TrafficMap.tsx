@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, useRef, useEffect } from 'react';
-import Map, { Source, Layer, Marker, NavigationControl } from 'react-map-gl/maplibre';
-import type { FillLayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { useState, useRef, useEffect } from 'react';
+import Map, { Marker, NavigationControl } from 'react-map-gl/maplibre';
+import type { StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '@/components/map/maplibreWorker';
 import { formatSingaporeTime } from '@/services/time';
 
 const MAP_STYLE: StyleSpecification = {
@@ -43,14 +44,7 @@ interface TrafficMapProps {
   selectedIncident?: Incident | null;
 }
 
-interface HoverInfo {
-  feature: { properties: { name?: string; zone_name?: string } };
-  x: number;
-  y: number;
-}
-
 export default function TrafficMap({ incidents, onIncidentClick, selectedIncident }: TrafficMapProps) {
-  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
   const [overlayPos, setOverlayPos] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [tileError, setTileError] = useState(false);
@@ -73,55 +67,6 @@ export default function TrafficMap({ incidents, onIncidentClick, selectedInciden
       window.removeEventListener('mouseup', up);
     };
   }, [dragging]);
-
-  const getZoneRiskColor = () => '#3b82f6';
-
-  const fillLayerStyle: FillLayerSpecification = useMemo(() => ({
-    id: 'zones-fill',
-    type: 'fill',
-    source: 'zones',
-    paint: {
-      'fill-color': [
-        'match',
-        ['get', 'name'],
-        'SG_NORTH', getZoneRiskColor(),
-        'SG_NORTH_EAST', getZoneRiskColor(),
-        'SG_CENTRAL_NORTH', getZoneRiskColor(),
-        'SG_CENTRAL_SOUTH', getZoneRiskColor(),
-        'SG_EAST', getZoneRiskColor(),
-        'SG_WEST_NORTH', getZoneRiskColor(),
-        'SG_WEST_SOUTH', getZoneRiskColor(),
-        'SG_SENTOSA', getZoneRiskColor(),
-        '#3b82f6',
-      ],
-      'fill-opacity': [
-        'case',
-        ['boolean', ['feature-state', 'hover'], false],
-        0.45,
-        0.25,
-      ],
-    },
-  }), []);
-
-  const lineLayerStyle: LineLayerSpecification = {
-    id: 'zones-line',
-    type: 'line',
-    source: 'zones',
-    paint: {
-      /* Was #00e5ff at 0.3 opacity - a neon cyan that was effectively invisible
-         once the theme moved to a light basemap. Now a readable domain blue at
-         a weight you can actually see. */
-      'line-color': '#1d4ed8',
-      'line-width': 1.5,
-      'line-opacity': 0.75,
-    },
-  };
-
-  const onHover = (event: { features?: { properties: { name?: string; zone_name?: string } }[]; point: { x: number; y: number } }) => {
-    const { features, point: { x, y } } = event;
-    const hoveredFeature = features && features[0];
-    setHoverInfo(hoveredFeature ? { feature: hoveredFeature, x, y } : null);
-  };
 
   const handleMarkerClick = (incident: Incident, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -167,8 +112,6 @@ export default function TrafficMap({ incidents, onIncidentClick, selectedInciden
         minZoom={9.5}
         maxZoom={16}
         mapStyle={MAP_STYLE as StyleSpecification}
-        interactiveLayerIds={['zones-fill']}
-        onMouseMove={onHover}
         onError={(e) => {
           // Tile / source failures must not present as an invisible map.
           const msg = String((e as { error?: Error })?.error?.message ?? '');
@@ -180,11 +123,6 @@ export default function TrafficMap({ incidents, onIncidentClick, selectedInciden
         scrollZoom={false}
       >
         <NavigationControl showCompass={false} position="top-right" />
-
-        <Source id="zones" type="geojson" data="/data/singapore_traffic_zones.geojson">
-          <Layer {...fillLayerStyle} />
-          <Layer {...lineLayerStyle} />
-        </Source>
 
         {incidents.map((incident: Incident, idx: number) => {
           if (incident.latitude && incident.longitude) {
@@ -214,7 +152,7 @@ export default function TrafficMap({ incidents, onIncidentClick, selectedInciden
           data-testid="traffic-map-tile-error"
           className="absolute z-20 top-3 left-1/2 -translate-x-1/2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 shadow-sm"
         >
-          Base map unavailable — traffic zones and incidents are still shown.
+          Base map unavailable — incidents are still shown.
         </div>
       )}
 
@@ -224,25 +162,6 @@ export default function TrafficMap({ incidents, onIncidentClick, selectedInciden
           className="absolute z-10 bottom-3 left-3 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-medium text-slate-600 shadow-sm"
         >
           No live traffic incidents reported.
-        </div>
-      )}
-
-      {hoverInfo && (
-        <div
-          className="absolute z-20 card-panel p-2 rounded pointer-events-none text-xs"
-          style={{ left: hoverInfo.x + 15, top: hoverInfo.y + 15 }}
-        >
-          {/* The zone GeoJSON exposes `zone_name`, not `name`; reading `name`
-              always yielded undefined, so the tooltip rendered empty. */}
-          <div className="font-heading font-bold text-slate-900 capitalize">
-            {String(
-              hoverInfo.feature.properties.zone_name ??
-                hoverInfo.feature.properties.name ??
-                ''
-            )
-              .replace('SG_', '')
-              .replace(/_/g, ' ')}
-          </div>
         </div>
       )}
 

@@ -6,7 +6,7 @@ import { fetchPm25Kpi, fetchPm25Prediction, type Pm25PredictionResponse } from '
 
 import { ActivitySquare, AlertTriangle, CloudRain, Wind, Brain, Zap, Info } from 'lucide-react';
 import { domainCardClass } from '@/components/city/presentation';
-import { formatSingaporeTime } from "@/services/time";
+import { formatSingaporeDate, formatSingaporeDateTime } from "@/services/time";
 import { useAppStore } from '@/store';
 
 export default function PollutionPage() {
@@ -54,6 +54,14 @@ export default function PollutionPage() {
     return () => clearInterval(interval);
   }, []);
 
+  // When the readings were taken. Stored readings are not "real-time".
+  const readingTime = useMemo<string | null>(() => {
+    const first = data?.regions ? (Object.values(data.regions)[0] as { observed_at?: string }) : null;
+    return first?.observed_at || data?.raw_updated_timestamp || null;
+  }, [data]);
+  const [now] = useState(() => Date.now());
+  const isCurrent = readingTime !== null && now - new Date(readingTime).getTime() <= 3 * 3600_000;
+
   // Compute City-Wide Summary from live data
   const summary = useMemo(() => {
     if (!data || !data.regions) return null;
@@ -97,22 +105,12 @@ export default function PollutionPage() {
   }, [report]);
 
   // Get current Singapore date (offsetDays: 0 = today, 1 = tomorrow, etc.)
-  const getSGDate = (offsetDays = 0) => {
-    const now = new Date();
-    now.setDate(now.getDate() + offsetDays);
-    return new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Singapore',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    }).format(now);
-  };
 
   return (
     <div className="h-full bg-[var(--color-background)] text-[var(--color-foreground)] p-4 md:p-6 lg:p-8 flex flex-col font-sans">
       
       <div className="flex flex-col flex-grow min-h-0 overflow-y-auto custom-scrollbar">
-        <h2 className="text-2xl font-heading text-[var(--color-primary)] mb-6 flex items-center gap-3">
+        <h2 className="text-2xl font-heading text-slate-900 mb-6 flex items-center gap-3">
           <Wind size={24} />
           Pollution Intelligence
         </h2>
@@ -138,7 +136,7 @@ export default function PollutionPage() {
                 </h3>
                 <div className="flex items-center gap-2 text-xs text-primary font-mono bg-primary/5 px-3 py-1 rounded">
                   <Zap size={12} className="text-primary" />
-                  <span>1-Hour PM2.5 · Real-time</span>
+                  <span>1-Hour PM2.5 · {isCurrent ? 'Real-time' : 'Not current'}</span>
                 </div>
               </div>
               
@@ -146,7 +144,7 @@ export default function PollutionPage() {
                 {/* City-Wide Summary */}
                 <div className="lg:col-span-2 flex flex-col gap-6">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className={`${domainCardClass("pm25", "p-4 rounded-lg")} flex flex-col justify-center items-center`}>
+                    <div className={`lime-accent ${domainCardClass("pm25", "p-4 rounded-lg")} flex flex-col justify-center items-center`}>
                       <span className="text-xs text-white/90 uppercase tracking-wider mb-2">City Average</span>
                       <span className="text-3xl font-mono text-white font-bold">{summary.average} <span className="text-sm text-white/90">µg/m³</span></span>
                     </div>
@@ -178,7 +176,7 @@ export default function PollutionPage() {
                           </div>
                           <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                             <div 
-                              className="h-full bg-primary transition-all duration-1000 ease-out rounded-full"
+                              className={`h-full transition-all duration-1000 ease-out rounded-full ${info.value === summary.maxVal ? "bg-primary ring-1 ring-inset ring-card" : "bg-card"}`}
                               style={{ width: `${widthPct}%` }}
                             />
                           </div>
@@ -190,13 +188,13 @@ export default function PollutionPage() {
 
                 {/* Right: Live metadata */}
                 <div className="flex flex-col justify-center items-center gap-4">
-                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-center w-full">
+                  <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 text-center w-full [&>span]:block">
                     <span className="text-xs text-slate-500 uppercase tracking-wider mb-1">Last Updated</span>
                     <span className="font-mono text-primary">
-                      {data.raw_updated_timestamp ? `${formatSingaporeTime(data.raw_updated_timestamp)} SGT` : 'Unknown'}
+                      {readingTime ? `${formatSingaporeDateTime(readingTime)} SGT` : 'Unknown'}
                     </span>
                   </div>
-                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-center w-full">
+                  <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 text-center w-full [&>span]:block">
                     <span className="text-xs text-slate-500 uppercase tracking-wider mb-1">Unit</span>
                     <span className="font-mono text-slate-500">µg/m³</span>
                   </div>
@@ -207,9 +205,9 @@ export default function PollutionPage() {
             {/* ============================================================
                SECTION 2: NEXT-DAY FORECAST
                ============================================================ */}
-            <div className="glass-panel p-6 rounded-lg border-t-4 border-amber-500 bg-amber-50">
+            <div className="glass-panel p-6 rounded-lg border-t-4 border-amber-500">
               <div className="flex justify-between items-start mb-6">
-                <h3 className="font-bold text-lg flex items-center space-x-2 text-amber-700 uppercase tracking-widest text-xs">
+                <h3 className="font-bold text-lg flex items-center space-x-2 text-slate-900 uppercase tracking-widest text-xs">
                   <Brain size={18} />
                   <span>NEXT-DAY FORECAST</span>
                 </h3>
@@ -223,15 +221,15 @@ export default function PollutionPage() {
                 <div className="flex flex-col gap-6">
                   {/* Prediction Metadata */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 [&>span]:block">
                       <span className="text-xs text-slate-500 uppercase tracking-wider mb-1">Prediction For</span>
-                      <span className="font-mono text-amber-800">{getSGDate(0)}</span>
+                      <span className="font-mono text-amber-800">{formatSingaporeDate(prediction.target_window.start)}</span>
                     </div>
-                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 [&>span]:block">
                       <span className="text-xs text-slate-500 uppercase tracking-wider mb-1">Target Window</span>
-                      <span className="font-mono text-slate-600 text-sm">{getSGDate(1)} → {getSGDate(1)}</span>
+                      <span className="font-mono text-slate-600 text-sm">{formatSingaporeDateTime(prediction.target_window.start)} → {formatSingaporeDateTime(prediction.target_window.end)}</span>
                     </div>
-                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 [&>span]:block">
                       <span className="text-xs text-slate-500 uppercase tracking-wider mb-1">Horizon</span>
                       <span className="font-mono text-slate-600">{prediction.prediction_horizon_hours}h</span>
                     </div>
@@ -244,7 +242,7 @@ export default function PollutionPage() {
 
                       if (!regionPred.available) {
                         return (
-                          <div key={regionPred.region} className="p-4 bg-slate-50 rounded-lg border border-red-200/50">
+                          <div key={regionPred.region} className="slate-card p-4 bg-slate-50 rounded-lg border border-red-200/50">
                             <div className="flex justify-between items-center">
                               <span className="capitalize font-semibold text-slate-600">{regionPred.region}</span>
                               <span className="text-red-700 font-mono text-xs">UNAVAILABLE</span>
@@ -303,7 +301,7 @@ export default function PollutionPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 flex flex-col gap-6">
                 {/* Pollution Alerts */}
-                <div className="glass-panel p-6 rounded-lg border-t-4 border-slate-200">
+                <div className="slate-card glass-panel p-6 rounded-lg border-t-4 border-slate-200">
                   <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-slate-500 uppercase tracking-widest text-xs">
                     <AlertTriangle size={18} />
                     <span>Pollution Alerts</span>
@@ -371,7 +369,7 @@ export default function PollutionPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="glass-panel p-6 rounded-lg opacity-70">
+                  <div className="slate-card glass-panel p-6 rounded-lg opacity-70">
                     <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-slate-500 uppercase tracking-widest text-xs">
                       <CloudRain size={18} />
                       <span>Cross-Domain Impact</span>

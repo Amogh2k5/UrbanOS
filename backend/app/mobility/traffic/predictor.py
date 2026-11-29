@@ -27,6 +27,22 @@ PRODUCTION_MODELS_DIR = REPO_ROOT / "ml" / "traffic" / "models" / "production"
 MODEL_PATH = PRODUCTION_MODELS_DIR / "traffic_xgboost_model.json"
 CONFIG_PATH = PRODUCTION_MODELS_DIR / "traffic_xgboost_feature_config.json"
 
+#: Switched off at the project owner's request. It has NOT been validated: in 21
+#: windows (Aug-Sep 2026) the model's mean absolute error was 8.7-12.5 km/h,
+#: against 0.2-4.8 km/h for "speeds do not change". When on, it is always shown
+#: with FORECAST_WARNING.
+FORECAST_ENABLED = False
+FORECAST_WARNING = (
+    "Experimental forecast: in backtests it was less accurate than assuming "
+    "speeds do not change. Do not rely on these numbers."
+)
+#: Given when the forecast is switched off, and by Roads, which does not show it.
+FORECAST_WITHHELD_REASON = "The 5-minute traffic forecast is switched off."
+
+#: LTA's top speed band has no upper limit (maximum 999), so its midpoint is not
+#: a speed. Leave anything above this out of live averages.
+MAX_PLAUSIBLE_KMH = 120.0
+
 
 @dataclass
 class LinkPrediction:
@@ -216,7 +232,8 @@ class TrafficPredictor:
         current_speeds = latest_rows["speed_midpoint"].clip(0, 120).values
 
         predictions = []
-        for i, (idx, row) in enumerate(latest_rows.iterrows()):
+        # Plain dicts: iterrows() builds a Series per link and dominates run time.
+        for i, row in enumerate(latest_rows.to_dict("records")):
             predicted_speed_change = float(preds[i])
             cur_speed = float(row["speed_midpoint"])
             # Clip current speed as safety

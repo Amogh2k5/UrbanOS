@@ -273,3 +273,87 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.5);
 }
+
+/* ---------------------------------------------------------------------
+   Slate card for info tiles, summary notes and list cards. Charts, tables
+   and maps stay on light panels. Declared last so it wins over the panel
+   classes it is combined with. Chips with their own fill keep their ink.
+   ------------------------------------------------------------------ */
+.slate-card {
+  background-color: #30394a;
+  border-color: #3d485b;
+  color: #ffffff;
+}
+
+.slate-card .slate-card {
+  background-color: rgb(255 255 255 / 0.08);
+}
+
+.slate-card :is([class*="text-slate-"], .text-ink, .text-secondary, [class*="text-cyan-8"]):not([class*="bg-"]) {
+  color: #ffffff;
+}
+
+.slate-card .text-primary:not([class*="bg-"]) {
+  color: #c6e75a;
+}
+
+.slate-card :is([class*="text-red-"], [class*="text-rose-"]):not([class*="bg-"]) {
+  color: #fda4af;
+}
+
+.slate-card :is([class*="text-orange-"], [class*="text-amber-"], [class*="text-yellow-"]):not([class*="bg-"]) {
+  color: #fcd34d;
+}
+
+.slate-card :is([class*="text-emerald-"], [class*="text-green-"], [class*="text-teal-"]):not([class*="bg-"]) {
+  color: #6ee7b7;
+}
+
+.slate-card :is(.bg-white, .bg-slate-50, .bg-slate-100, [class*="bg-slate-50/"]):not(.slate-card) {
+  background-color: rgb(255 255 255 / 0.12);
+}
+
+.slate-card :is([class*="border-slate-"], .border-line):not(.slate-card) {
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+/* Neutral chips turn translucent on slate, so their text must turn light. */
+.slate-card :is(.bg-white, .bg-slate-50, .bg-slate-100, [class*="bg-slate-50/"]):is([class*="text-slate-"], .text-ink, .text-secondary) {
+  color: #ffffff;
+}
+
+.slate-card :is([class*="text-blue-"], [class*="text-indigo-"], [class*="text-violet-"], [class*="text-purple-"], [class*="text-sky-"]):not([class*="bg-"]) {
+  color: #c7d2fe;
+}
+
+.slate-card .text-ink-soft:not([class*="bg-"]) {
+  color: #ffffff;
+}
+
+.slate-card [class*="bg-white/50"] {
+  background-color: rgb(255 255 255 / 0.12);
+}
+
+/* See-through source badges need a light fill to keep their ink readable. */
+.slate-card [class*="-500/10"][class*="tracking-"] {
+  background-color: #ffffff;
+}
+
+/* ---------------------------------------------------------------------
+   Lime accents, used sparingly: icons on slate cards and a thin edge on
+   the lead card of a page. Icons that carry a status colour keep it.
+   ------------------------------------------------------------------ */
+:is(.metric-card, .slate-card) svg.lucide:not([class*="text-"]),
+:is(.metric-card, .slate-card) svg.lucide:is(.text-white, .text-primary, .text-secondary, [class*="text-white/"], [class*="text-slate-"]) {
+  color: #c6e75a;
+}
+
+/* A light chip inside a card keeps dark icons. */
+:is(.metric-card, .slate-card) :is([class*="bg-"][class*="text-"], button) svg.lucide {
+  color: inherit;
+}
+
+.lime-accent,
+.lime-lead > :first-child {
+  border-top: 3px solid #c6e75a;
+}

@@ -117,7 +117,7 @@ function IndicatorCard({ ind, fallbackLabel }: { ind?: WaterIndicator | null; fa
 }
 
 function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
-  const cls = tone === "warn" ? "border-yellow-500/25 bg-yellow-50 text-yellow-800/80" : "border-slate-200 bg-slate-50 text-slate-500";
+  const cls = tone === "warn" ? "border-yellow-500/25 bg-yellow-50 text-yellow-800/80" : "slate-card border-slate-200 bg-slate-50 text-slate-500";
   return (
     <div className={`rounded-lg border p-3 text-xs leading-5 flex gap-2 ${cls}`}>
       <Info size={14} className="shrink-0 mt-0.5" />
@@ -222,7 +222,7 @@ export default function WaterPage() {
 
         {report && (
           <>
-            <div className="mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="slate-card mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center gap-x-5 gap-y-2">
               <span>Report generated {fmtTime(report.generated_at)}</span>
               <span>Confidence: <strong className="text-slate-700">{report.confidence}</strong></span>
               <span className="text-slate-600">ML: not used</span>
@@ -256,7 +256,7 @@ export default function WaterPage() {
             {/* ------------------------------------------------------ SUPPLY */}
             <Section id="supply" title="WATER SUPPLY" icon={<Droplets size={16} className="text-primary" />} kind={report.supply.data_kind}>
               <Notice tone="warn">{report.supply.reservoir_storage_note} The figures below are annual water <em>sales</em>, not storage or live availability.</Notice>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+              <div className="lime-lead grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 {report.supply.indicators.length === 0 && <Card><div className="text-sm text-slate-600">Supply indicators unavailable.</div></Card>}
                 {report.supply.indicators.map((i) => <IndicatorCard key={i.key} ind={i} fallbackLabel={i.label} />)}
               </div>

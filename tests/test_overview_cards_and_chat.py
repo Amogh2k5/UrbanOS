@@ -153,7 +153,11 @@ def _traffic_bundle_service(speed: float = 80.0):
 
 
 def _pm25_service(value: float = 12.0):
-    snapshot = MagicMock()
+    snapshot = MagicMock(
+        raw_issue_timestamp="2026-10-24T08:05:00+08:00",
+        snapshot_at="2026-10-24T08:05:30+08:00",
+        is_live=True,
+    )
     snapshot.to_dict.return_value = {
         "regions": {"north": {"value": value, "observed_at": "2026-10-24T08:00:00+08:00"}},
         "timestamp": "2026-10-24T08:05:00+08:00",
@@ -207,6 +211,15 @@ def _coordinator_report_with_weather() -> Any:
     )
 
 
+async def _observed_traffic(_app_state) -> Dict[str, Any]:
+    """Stands in for the observed LTA speed-band summary."""
+    return {
+        "overall_average_speed": 42.5,
+        "generated_at": "2026-10-24T08:09:00+08:00",
+        "source_status": "live",
+    }
+
+
 def _module_card(response, module_id: str):
     return next(m for m in response.modules if m.id == module_id)
 
@@ -227,16 +240,21 @@ class TestOverviewCardCachePeeks:
         assert all(not s.available for s in response.domain_status.values())
         assert response.city_assessment_ready is False
 
-    def test_traffic_card_reads_prediction_bundle_without_starting_it(self):
+    def test_traffic_card_shows_observed_speed_not_prediction(self):
+        # The warm bundle predicts 80.0; the card must show the observed 42.5.
+        # The bundle's start() raises, so the card must not start the service.
         state = SimpleNamespace(traffic_prediction_service=_traffic_bundle_service())
-        with patch.object(overview_api, "peek_city_report_cached", return_value=None):
+        with patch.object(overview_api, "peek_city_report_cached", return_value=None), \
+             patch.object(overview_api, "_fetch_traffic_overview", _observed_traffic):
             response = overview_api.get_overview_city(_request(state))
 
         traffic = _module_card(response, "traffic")
-        assert traffic.status == "normal"
+        # A speed alone has no rule for judging conditions, so none is claimed.
+        assert traffic.status == "unavailable"
+        assert traffic.data_state == "partial"
         assert traffic.kpi is not None
         assert traffic.kpi.label == "Average Speed"
-        assert traffic.kpi.value == 80.0
+        assert traffic.kpi.value == 42.5
         # Other modules honestly unavailable.
         assert _module_card(response, "weather").status == "unavailable"
         assert _module_card(response, "transit").status == "unavailable"
@@ -336,15 +354,16 @@ class TestOverviewCardCachePeeks:
             pm25_live_service=_pm25_service(12.0),
         )
         with patch.object(overview_api, "peek_city_report_cached",
-                          return_value=(report, {})):
+                          return_value=(report, {})), \
+             patch.object(overview_api, "_fetch_traffic_overview", _observed_traffic):
             response = overview_api.get_overview_city(_request(state))
 
         weather = _module_card(response, "weather")
         assert weather.status == "normal"
         assert weather.kpi is not None and weather.kpi.value == 30.1
-        # Module peeks still serve the modules the coordinator did not.
-        assert _module_card(response, "traffic").kpi is not None
-        assert _module_card(response, "pm25").kpi is not None
+        # PM2.5 comes from its module peek; Traffic from observed speeds.
+        assert _module_card(response, "traffic").kpi.value == 42.5
+        assert _module_card(response, "pm25").kpi.value == 12.0
         # And nothing else was invented.
         assert _module_card(response, "flood").status == "unavailable"
 

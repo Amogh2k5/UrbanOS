@@ -2,6 +2,7 @@
 
 import Map, { Marker, NavigationControl, Source, Layer } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
+import '@/components/map/maplibreWorker';
 import type { StyleSpecification, LayerSpecification } from "maplibre-gl";
 import type { LandMapLayer, LandPlanningArea } from "@/services/api";
 import { useState } from "react";

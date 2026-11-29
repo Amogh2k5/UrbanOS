@@ -173,7 +173,7 @@ export default function FirePage() {
         {/* Header */}
         <div className="mb-6 flex items-center gap-3">
           <FireExtinguisher size={24} className="text-red-700" />
-          <h2 className="text-2xl font-heading text-red-700">Safety – Fire</h2>
+          <h2 className="text-2xl font-heading text-slate-900">Safety – Fire</h2>
         </div>
 
         {/* KPI Summary Section */}
@@ -202,7 +202,7 @@ export default function FirePage() {
 
           {fireReport && !fireLoading && !fireError && (
             <>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="lime-lead grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 <KPICard label="Active Incidents" value={fireReport.active_incident_count ?? 'Unavailable'} icon={AlertTriangle} />
                 <KPICard label="Critical Incidents" value={fireReport.critical_incident_count ?? 'Unavailable'} icon={FireExtinguisher} />
                 <KPICard label="Incidents Today" value={fireReport.incidents_today ?? 'Unavailable'} icon={Clock} />
@@ -215,7 +215,7 @@ export default function FirePage() {
           )}
 
           {fireReport && !fireLoading && !fireError && (
-            <div className="mt-4 glass-panel p-4 rounded-lg border border-slate-200">
+            <div className="slate-card mt-4 glass-panel p-4 rounded-lg border border-slate-200">
               <div className="text-xs text-slate-500 mb-2">Regional Breakdown</div>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(fireReport.regional_counts).map(([region, count]) => (
@@ -229,15 +229,15 @@ export default function FirePage() {
         </section>
 
         {fireReport && !fireLoading && !fireError && (
-          <div className="mb-6 glass-panel p-4 rounded-lg border border-slate-200">
+          <div className="slate-card mb-6 glass-panel p-4 rounded-lg border border-slate-200">
             <div className="flex flex-wrap items-start gap-4">
               {fireReport.warnings.length > 0 && (
                 <div>
                   <div className="text-xs text-slate-500 mb-1">Warnings:</div>
                   <div className="text-sm text-yellow-800 space-y-1">
                     {fireReport.warnings.map((warning, idx) => (
-                      <div key={idx} className="flex items-center gap-1 w-[200px] truncate" title={warning}>
-                        <AlertTriangle className="w-3 h-3 text-yellow-800" />
+                      <div key={idx} className="flex items-start gap-1 max-w-xl" title={warning}>
+                        <AlertTriangle className="mt-1 w-3 h-3 shrink-0 text-yellow-800" />
                         <span>{warning}</span>
                       </div>
                     ))}
@@ -249,8 +249,8 @@ export default function FirePage() {
                   <div className="text-xs text-slate-500 mb-1">Limitations:</div>
                   <div className="text-sm text-slate-500 space-y-1">
                     {fireReport.limitations.map((limitation, idx) => (
-                      <div key={idx} className="flex items-center gap-1 w-[200px] truncate" title={limitation}>
-                        <FileText className="w-3 h-3 text-slate-500" />
+                      <div key={idx} className="flex items-start gap-1 max-w-xl" title={limitation}>
+                        <FileText className="mt-1 w-3 h-3 shrink-0 text-slate-500" />
                         <span>{limitation}</span>
                       </div>
                     ))}

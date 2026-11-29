@@ -16,6 +16,7 @@ from backend.app.upstream import SingleFlightTTLCache, retry_429_delay
 log = logging.getLogger(__name__)
 SG = timezone(timedelta(hours=8))
 BASE = "https://api-production.data.gov.sg/v2/public/api/datasets"
+POLL_BASE = "https://api-open.data.gov.sg/v1/public/api/datasets"
 
 # Retry configuration for rate-limited requests
 MAX_RETRIES = 3
@@ -197,7 +198,12 @@ def _fetch_dataset(key: str, limit: int = 5000) -> SourceResult:
 
 
 def _fetch_geojson_dataset_uncached(key: str) -> SourceResult:
-    """Fetch GeoJSON dataset which may have different structure."""
+    """Fetch a GeoJSON dataset.
+
+    Map datasets are not served by ``list-rows``: ``poll-download`` returns a
+    short-lived file URL. That URL is signed, so it is never logged, and the
+    API key is not sent to it.
+    """
     spec = DATASETS[key]
     headers = {"Accept": "application/json", "User-Agent": "UrbanOS-Construction/1.0"}
     api_key = os.getenv("DATA_GOV_SG_API_KEY")
@@ -205,9 +211,17 @@ def _fetch_geojson_dataset_uncached(key: str) -> SourceResult:
         headers["x-api-key"] = api_key
 
     dataset_id = spec["id"]
-    req = urllib.request.Request(f"{BASE}/{dataset_id}/list-rows", headers=headers)
+    req = urllib.request.Request(
+        f"{POLL_BASE}/{dataset_id}/poll-download", headers=headers)
     try:
         payload = _fetch_with_retry(req, timeout=30)
+        file_url = (payload.get("data") or {}).get("url") if payload.get("code") == 0 else None
+        if payload.get("code") == 0:
+            if not str(file_url or "").startswith("https://"):
+                raise ValueError("poll-download returned no file URL")
+            collection = _fetch_with_retry(
+                urllib.request.Request(file_url, headers={"User-Agent": headers["User-Agent"]}),
+                timeout=60)
     except urllib.error.HTTPError as exc:
         msg = f"HTTP {exc.code}"
         if exc.code == 429:
@@ -221,12 +235,10 @@ def _fetch_geojson_dataset_uncached(key: str) -> SourceResult:
         log.warning("Construction GeoJSON dataset %s unavailable: %s", key, exc)
         return SourceResult(key, spec["name"], spec["agency"], spec["url"], "unavailable", error=str(exc)[:240])
 
-    if not payload.get("success", True) or payload.get("code") != 0:
-        return SourceResult(key, spec["name"], spec["agency"], spec["url"], "unavailable", error=payload.get("errorMsg", "API error"))
+    if payload.get("code") != 0:
+        return SourceResult(key, spec["name"], spec["agency"], spec["url"], "unavailable", error=payload.get("errorMsg") or "API error")
 
-    data = payload.get("data", {})
-    # GeoJSON might have features directly
-    features = data.get("features") or data.get("rows") or data.get("results") or []
+    features = collection.get("features") or []
     if not isinstance(features, list):
         return SourceResult(key, spec["name"], spec["agency"], spec["url"], "empty", records=[])
 

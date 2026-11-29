@@ -411,7 +411,7 @@ describe("DomainKpiGrid", () => {
     expect(screen.getByText("34.2 km/h")).toBeTruthy();
     expect(screen.getByTestId("kpi-metric-congestion_level").textContent).toContain("Data currently unavailable");
     expect(screen.getByTestId("kpi-metric-incident_count").textContent).toContain("0");
-    expect(screen.getByText("55244")).toBeTruthy();
+    expect(screen.getByText("55,244")).toBeTruthy();
     expect(screen.getByTestId("kpi-metric-physical_crime").textContent).toContain("Data currently unavailable");
     expect(screen.getAllByTestId("kpi-data-state").every((el) => el.textContent === "Partial data")).toBe(true);
   });

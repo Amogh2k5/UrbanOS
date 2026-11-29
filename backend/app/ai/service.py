@@ -431,6 +431,10 @@ class UrbanOSAIService:
             "max_tokens": max_tokens,
             "temperature": 0.2,
             "top_p": 1.0,
+            # Reasoning shares the max_tokens budget. Observed live with
+            # nvidia/nemotron-3.5-super-vl:free: reasoning used all 1200 tokens
+            # and no answer was returned. With it off, the answer completed.
+            "reasoning": {"enabled": False},
         }
         if structured:
             body["response_format"] = {
@@ -440,6 +444,12 @@ class UrbanOSAIService:
 
         try:
             response = await client.post("/chat/completions", json=body)
+            if (response.status_code == 400
+                    and "reasoning" in response.text.lower()):
+                # Some models make reasoning mandatory and reject the setting.
+                # Retry once with the model's own default.
+                body.pop("reasoning", None)
+                response = await client.post("/chat/completions", json=body)
         except (httpx.HTTPError, RuntimeError) as exc:
             # A client bound to a previous event loop fails this way. Rebuild
             # once and retry rather than degrading the whole Copilot.

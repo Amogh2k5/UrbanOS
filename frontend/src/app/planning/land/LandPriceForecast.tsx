@@ -110,7 +110,7 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-3 mb-3">
-            <div className="rounded-lg border border-slate-200 p-3">
+            <div className="slate-card rounded-lg border border-slate-200 p-3">
               <div className="text-[9px] tracking-[0.12em] text-slate-500">LATEST OBSERVED YEAR</div>
               <div className="text-lg font-mono font-bold text-slate-900 mt-1">
                 {section!.latest_award_year ?? "—"}
@@ -124,7 +124,7 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
                 )}
               </div>
             </div>
-            <div className="rounded-lg border border-slate-200 p-3">
+            <div className="slate-card rounded-lg border border-slate-200 p-3">
               <div className="text-[9px] tracking-[0.12em] text-slate-500">
                 HISTORICAL LAND TENDER PRICE/GFA
               </div>
@@ -136,7 +136,7 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
                 median of {section!.latest_award_year} awards, nominal SGD
               </div>
             </div>
-            <div className="rounded-lg border border-highlight-special/50 bg-highlight-special/15 p-3">
+            <div className="slate-card rounded-lg border border-highlight-special/50 bg-highlight-special/15 p-3">
               <div className="text-[9px] tracking-[0.12em] text-ink">BASELINE ESTIMATE {section!.forecast_year ?? ""}</div>
               <div className="text-lg font-mono font-bold text-ink mt-1">
                 {fmtPerGfa(section!.forecast_value)}
@@ -153,7 +153,7 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 leading-5 mb-3">
+          <div className="slate-card rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 leading-5 mb-3">
             <div className="flex gap-2">
               <Info size={13} className="shrink-0 mt-0.5 text-slate-500" />
               <div>

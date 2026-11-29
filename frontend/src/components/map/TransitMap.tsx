@@ -27,6 +27,7 @@ interface TransitStatus {
   bus_routes_count: number;
   bus_stops_count: number;
   active_train_alerts: number;
+  reference_notice?: string | null;
   train_alerts: TrainAlert[];
   limitations: string[];
 }
@@ -95,7 +96,7 @@ function Kpi({
   detail?: string;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+    <div className="slate-card rounded-xl border border-slate-200 bg-white px-4 py-3.5">
       <div className="flex items-center justify-between text-slate-600">
         <span className="text-[10px] uppercase tracking-[0.16em]">{label}</span>
         {icon}
@@ -117,7 +118,7 @@ function RailLineList({ lines, alerts }: { lines: RailLine[]; alerts: TrainAlert
         return (
           <div
             key={line.code}
-            className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"
+            className="slate-card flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5"
           >
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: line.color }} />
             <div className="min-w-0 flex-1">
@@ -147,7 +148,7 @@ function RailStatusGrid({ alerts }: { alerts: TrainAlert[] }) {
   const lrtLines = RAIL_LINES.filter((line) => ["BPLRT", "SKLRT", "PGLRT"].includes(line.code));
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="slate-card rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold text-slate-900">Rail line status</div>
@@ -271,7 +272,7 @@ function AlertsPanel({
   }, [alerts]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="slate-card overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div>
           <div className="text-sm font-semibold text-slate-900">Active transit alerts</div>
@@ -289,7 +290,7 @@ function AlertsPanel({
 
 function BusNetworkPanel({ status }: { status: TransitStatus | null }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="slate-card rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex items-center gap-2">
         <Bus size={17} className="text-cyan-800" />
         <div>
@@ -454,7 +455,7 @@ export default function TransitMap() {
         </div>
       </header>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="lime-lead mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi label="MRT" value={6} icon={<Train size={17} />} detail="6 main metro lines" />
           <Kpi label="LRT" value={3} icon={<Train size={17} />} detail="3 local rail networks" />
         <Kpi label="Alerts" value={alerts.length} icon={<AlertCircle size={17} />} alert={alerts.length > 0} detail={`${affectedLines} known affected line${affectedLines === 1 ? "" : "s"}`} />
@@ -462,11 +463,17 @@ export default function TransitMap() {
         <Kpi label="Bus stops" value={status?.bus_stops_count ?? 0} icon={<Bus size={17} />} detail="Current stored network" />
       </div>
 
+      {status?.reference_notice && (
+        <div role="status" className="mb-4 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-800">
+          {status.reference_notice}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
         <RailMap alerts={alerts} />
 
         <aside className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="slate-card rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-start gap-3">
               <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${alerts.length ? "bg-orange-400" : "bg-emerald-400"}`} />
               <div>
@@ -532,7 +539,7 @@ export default function TransitMap() {
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="slate-card rounded-lg border border-slate-200 bg-slate-50 p-3">
       <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-600">{label}</div>
       <div className="whitespace-pre-wrap text-sm text-slate-800">{value}</div>
     </div>

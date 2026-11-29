@@ -68,7 +68,7 @@ function Panel({ title, children, className = "" }: { title?: string; children: 
 }
 
 function Notice({ tone, children }: { tone: "warn" | "info"; children: ReactNode }) {
-  const cls = tone === "warn" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700";
+  const cls = tone === "warn" ? "border-amber-300 bg-amber-50 text-amber-900" : "slate-card border-slate-200 bg-slate-50 text-slate-700";
   return (
     <div className={`rounded-lg border p-3 text-xs flex gap-2 ${cls}`}>
       {tone === "warn" ? <AlertTriangle size={14} className="shrink-0 mt-0.5" /> : <Info size={14} className="shrink-0 mt-0.5" />}
@@ -257,7 +257,7 @@ export default function WastePage() {
 
         {report && (
           <>
-            <div className="mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="slate-card mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-x-5 gap-y-2">
               <span>Report generated {fmtTime(report.generated_at)}</span>
               <span>Statistics year: <strong className="text-slate-800">{g?.latest_year ?? "—"}</strong></span>
               <span>Confidence: <strong className="text-slate-800">{report.confidence}</strong></span>
@@ -288,7 +288,7 @@ export default function WastePage() {
             {report.alerts.length > 0 && (
               <div className="mb-6 grid gap-2">
                 {report.alerts.map((a) => (
-                  <div key={a.id} className={`rounded-lg border p-3 text-xs flex gap-2 ${a.severity === "MODERATE" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-slate-50 text-slate-700"}`}>
+                  <div key={a.id} className={`rounded-lg border p-3 text-xs flex gap-2 ${a.severity === "MODERATE" ? "border-amber-300 bg-amber-50 text-amber-900" : "slate-card border-slate-300 bg-slate-50 text-slate-700"}`}>
                     <AlertTriangle size={14} className="shrink-0 mt-0.5" />
                     <div>
                       <div className="font-semibold">{a.message}</div>
@@ -307,7 +307,7 @@ export default function WastePage() {
             {hasStats && g && (
               <>
                 {/* KPI strip */}
-                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-8">
+                <div className="lime-lead grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-8">
                   {report.kpis.map((k) => <KpiCard key={k.key} k={k} />)}
                 </div>
 
@@ -413,7 +413,7 @@ export default function WastePage() {
                           </div>
                           <div className="grid sm:grid-cols-2 gap-2">
                             {report.services.classes.map((c) => (
-                              <div key={c.key} className="rounded-lg border border-slate-200 p-3">
+                              <div key={c.key} className="slate-card rounded-lg border border-slate-200 p-3">
                                 <div className="flex items-baseline justify-between">
                                   <span className="text-xs font-semibold text-slate-800">{c.label}</span>
                                   <span className="text-lg font-heading font-bold text-slate-900">{fmt(c.licensees, 0)}</span>

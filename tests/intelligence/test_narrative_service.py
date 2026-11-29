@@ -700,6 +700,6 @@ class TestGenerationBudget:
         assert model, "URBANOS_LLM_MODEL must be documented in .env.example"
         # Pinned to the model verified in the benchmark; changing it without
         # re-running the benchmark will fail here.
-        assert model == "liquid/lfm-2.5-2.6b:free", (
+        assert model == "nvidia/nemotron-3.5-super-vl:free", (
             "documented model changed; re-run the narrative compatibility "
             "benchmark before accepting a different model")

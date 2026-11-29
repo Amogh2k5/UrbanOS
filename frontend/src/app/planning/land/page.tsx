@@ -131,7 +131,7 @@ function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "error";
       ? "border-red-500/25 bg-red-50 text-red-800"
       : tone === "warn"
         ? "border-yellow-500/25 bg-yellow-50 text-yellow-800/80"
-        : "border-slate-200 bg-slate-50 text-slate-500";
+        : "slate-card border-slate-200 bg-slate-50 text-slate-500";
   return (
     <div className={`rounded-lg border p-3 text-xs leading-5 flex gap-2 ${cls}`}>
       <Info size={14} className="shrink-0 mt-0.5" />
@@ -357,7 +357,7 @@ export default function LandPage() {
         {/* --------------------------------------------------- status bar */}
         {!nothingLoaded && (
           <>
-            <div className="mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="slate-card mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center gap-x-5 gap-y-2">
               <span className={`px-2 py-0.5 rounded border text-[10px] font-bold tracking-[0.14em] ${statusStyle.cls}`}>
                 {statusStyle.label}
               </span>
@@ -387,7 +387,7 @@ export default function LandPage() {
             )}
 
             {/* ------------------------------------------------------ KPI */}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5 mb-8">
+            <div className="lime-lead grid gap-4 md:grid-cols-2 xl:grid-cols-5 mb-8">
               <Metric
                 label="Land-use area"
                 value={lu?.total_area_km2 ?? null}
@@ -574,7 +574,7 @@ export default function LandPage() {
                 <>
                   <div className="grid gap-4 mb-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
                     {regions.map((r) => (
-                      <Card key={r.name} className="!p-3">
+                      <Card key={r.name} tint className="!p-3">
                         <div className="text-[10px] font-bold tracking-[0.14em] text-slate-500">{r.name}</div>
                         <div className="text-lg font-mono font-bold text-slate-900 mt-1">
                           {r.area_sqm === null ? "—" : (r.area_sqm / 1e6).toFixed(1)}
@@ -954,7 +954,7 @@ export default function LandPage() {
                           ? "border-red-500/30 bg-red-50 text-red-800"
                           : a.severity === "MODERATE"
                             ? "border-yellow-500/30 bg-yellow-50 text-yellow-800"
-                            : "border-slate-200 bg-slate-50 text-slate-600"
+                            : "slate-card border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
                       <AlertTriangle size={14} className="shrink-0 mt-0.5" />

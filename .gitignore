@@ -35,9 +35,11 @@ logs/
 *.log
 
 # Database files (generated, large)
-data/*.db
-data/*.sqlite
-data/*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
 
 # Model artifacts (generated)
 *.pkl
@@ -81,8 +83,10 @@ frontend/out/
 frontend/.env.local
 frontend/*.log
 
-# Large data directories
-data/
+# Large data directories. Anchored with a leading slash on purpose: a bare
+# "data/" also hides docs/data/ (the dataset audits) and frontend/public/data/.
+/data/
+backend/app/planning/land/data/
 traffic/data/
 flood/data/
 ml/datasets/
@@ -90,9 +94,7 @@ ml/datasets/
 # The Traffic zone boundary GeoJSON is a required source artefact, not generated
 # data: backend/app/mobility/traffic/geo_zones.py loads it at runtime via a
 # module-relative path, so a fresh clone fails without it.
-# git cannot re-include a file whose parent directory is excluded, so the
-# directory chain is un-ignored first and then narrowed back to this one file,
-# leaving the broad data/ rule intact for everything else.
+# Everything else in that data directory stays ignored.
 !backend/app/mobility/traffic/data/
 backend/app/mobility/traffic/data/*
 !backend/app/mobility/traffic/data/processed/

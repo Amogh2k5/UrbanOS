@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { domainCardClass } from "@/components/city/presentation";
 import {
   Building2,
   RefreshCw,
@@ -35,7 +36,15 @@ const integer = (value: unknown) => typeof value === "number" && Number.isFinite
 const cardPanel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const cardHeader = "font-semibold text-slate-900";
 const subText = "text-sm text-slate-500";
-const kpiCard = "rounded-2xl border border-purple-600 bg-purple-600 p-5 shadow-sm";
+const kpiCard = domainCardClass("construction", "p-5");
+
+const PIPELINE_STAGES = [
+  { key: "provisional_permission", label: "Provisional permission", color: "bg-slate-300" },
+  { key: "written_permission", label: "Written permission", color: "bg-secondary" },
+  { key: "building_plan_approval", label: "Building plan approval", color: "bg-card" },
+  { key: "building_commencement", label: "Commencement", color: "bg-primary-dim" },
+  { key: "building_completion", label: "Completion", color: "bg-primary" },
+];
 
 function Metric({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) {
   return (
@@ -167,8 +176,8 @@ export default function ConstructionPage() {
           {/* Status Bar */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className={`rounded-full px-3 py-1 ${
-              report.status === "available" ? "bg-emerald-100 text-emerald-700" :
-              report.status === "partial" ? "bg-amber-100 text-amber-700" :
+              String(report.status).toUpperCase() === "OK" ? "bg-emerald-100 text-emerald-700" :
+              String(report.status).toUpperCase() === "PARTIAL" ? "bg-amber-100 text-amber-700" :
               "bg-rose-100 text-rose-700"
             }`}>{report.status}</span>
             <span className="text-slate-500">Report generated {new Date(report.generated_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })} · Singapore time</span>
@@ -188,7 +197,7 @@ export default function ConstructionPage() {
           )}
 
           {/* Overview KPI Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="lime-lead grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <section className={kpiCard}>
               <div className="text-xs font-semibold uppercase tracking-wider text-white/80 mb-1">Green Mark Records</div>
               <div className="text-2xl font-bold text-white">{integer(gmSummary.total_records)}</div>
@@ -215,7 +224,7 @@ export default function ConstructionPage() {
           <section className={cardPanel}>
             <header className="card-panel-header"><h2 className={cardHeader}>Green Mark Certification Summary</h2></header>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-lg bg-slate-50 p-4">
+              <div className="slate-card rounded-lg bg-slate-50 p-4">
                 <div className="text-xs text-slate-500">By Rating</div>
                 <div className="mt-2 space-y-2">
                   {Object.entries(gmSummary.by_rating || {}).map(([rating, count]) => (
@@ -227,7 +236,7 @@ export default function ConstructionPage() {
                   {Object.keys(gmSummary.by_rating || {}).length === 0 && <p className="text-sm text-slate-500">No rating data</p>}
                 </div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-4">
+              <div className="slate-card rounded-lg bg-slate-50 p-4">
                 <div className="text-xs text-slate-500">By Building Type</div>
                 <div className="mt-2 space-y-2 max-h-48 overflow-auto">
                   {Object.entries(gmSummary.by_type || {}).slice(0, 8).map(([type, count]) => (
@@ -239,7 +248,7 @@ export default function ConstructionPage() {
                   {Object.keys(gmSummary.by_type || {}).length === 0 && <p className="text-sm text-slate-500">No type data</p>}
                 </div>
               </div>
-              <div className="rounded-lg bg-slate-50 p-4">
+              <div className="slate-card rounded-lg bg-slate-50 p-4">
                 <div className="text-xs text-slate-500">Data Coverage</div>
                 <div className="mt-2 space-y-2 text-sm">
                   <div className="flex justify-between"><span className="text-slate-700">With cert. date</span><span className="font-medium">{integer(gmSummary.records_with_cert_date)}</span></div>
@@ -291,29 +300,31 @@ export default function ConstructionPage() {
             <header className="card-panel-header"><h2 className={cardHeader}>Pipeline Trend (Units)</h2></header>
             <p className={`${subText} mb-4`}>Annual unit counts across pipeline stages. Not all stages are available for every year.</p>
             {pipeline.length > 0 ? (
-              <div className="space-y-2">
-                {pipeline.map((row: any) => (
-                  <div key={row.year} className="grid grid-cols-[68px_1fr_1fr_1fr_1fr_1fr] items-center gap-3 text-xs">
-                    <span className="text-slate-600">{row.year}</span>
-                    {[
-                      { label: "Prov. Perm.", value: row.provisional_permission, color: "bg-blue-500" },
-                      { label: "Written", value: row.written_permission, color: "bg-indigo-500" },
-                      { label: "Approval", value: row.building_plan_approval, color: "bg-purple-500" },
-                      { label: "Commence", value: row.building_commencement, color: "bg-amber-500" },
-                      { label: "Complete", value: row.building_completion, color: "bg-emerald-500" },
-                    ].map((stage, i) => (
-                      <div key={i} className="relative">
-                        <div className="h-5 rounded bg-slate-100" title={`${stage.label}: ${integer(stage.value)}`}>
-                          <div className="h-5 rounded" style={{
-                            width: `${row.building_plan_approval && stage.value ? Math.max(2, (stage.value / row.building_plan_approval) * 100) : 0}%`,
-                            backgroundColor: stage.color.replace("bg-", "")
-                          }} />
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                  {PIPELINE_STAGES.map((stage) => (
+                    <span key={stage.key} className="flex items-center gap-1.5">
+                      <span className={`h-2 w-3 rounded-sm ${stage.color}`} />{stage.label}
+                    </span>
+                  ))}
+                </div>
+                {pipeline.map((row: any) => {
+                  // One scale for every bar, so none can run past its column.
+                  const largest = Math.max(1, ...pipeline.flatMap((r: Record<string, unknown>) => PIPELINE_STAGES.map((stage) => Number(r[stage.key]) || 0)));
+                  return (
+                    <div key={row.year} className="grid grid-cols-[48px_repeat(5,minmax(0,1fr))] items-start gap-2 text-xs">
+                      <span className="text-slate-600">{row.year}</span>
+                      {PIPELINE_STAGES.map((stage) => (
+                        <div key={stage.key} className="min-w-0" title={`${stage.label}: ${integer(row[stage.key])}`}>
+                          <div className="h-3 overflow-hidden rounded bg-slate-200">
+                            <div className={`h-full rounded ${stage.color}`} style={{ width: `${row[stage.key] ? Math.max(2, (row[stage.key] / largest) * 100) : 0}%` }} />
+                          </div>
+                          <span className="block text-[10px] text-slate-700">{integer(row[stage.key])}</span>
                         </div>
-                        <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[10px] text-slate-700 whitespace-nowrap">{integer(stage.value)}</span>
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <Empty>No pipeline trend data available.</Empty>
@@ -386,7 +397,7 @@ export default function ConstructionPage() {
                         <tr key={b.vault_id ?? i} className="border-t border-slate-100 hover:bg-slate-50">
                           <td className="p-3 font-medium truncate max-w-xs">{b.project_name ?? b.actual_project_name ?? "—"}</td>
                           <td className="p-3">
-                            {b.rating && <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">{b.rating}</span>}
+                            {b.rating && <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-200 text-slate-700">{b.rating}</span>}
                           </td>
                           <td className="p-3 text-slate-700 truncate max-w-xs">{b.project_type ?? "—"}</td>
                           <td className="p-3 text-slate-700">{b.postal_code ?? "—"}</td>
@@ -428,7 +439,7 @@ export default function ConstructionPage() {
             <section className={cardPanel}>
               <header className="card-panel-header"><h2 className={cardHeader}>Green Mark Buildings Map</h2></header>
               <p className={`${subText} mb-4`}>{mapFeatureCount} buildings with valid geometry. Postal codes shown where coordinates unavailable.</p>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="slate-card rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
                 <p className="text-slate-600">Map visualization available via the GeoJSON endpoint. {mapFeatureCount} features with geometry.</p>
                 <p className="mt-1 text-xs text-slate-500">Use /api/planning/construction/map for full GeoJSON FeatureCollection.</p>
               </div>
@@ -489,7 +500,7 @@ export default function ConstructionPage() {
               <p className="mt-3 mb-4 text-sm text-slate-500">Source-grounded observations. Unavailable data is identified explicitly.</p>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {report.insights.map((x) => (
-                  <div key={x.question} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <div key={x.question} className="slate-card rounded-lg border border-slate-200 bg-slate-50 p-4">
                     <div className="text-sm font-semibold text-secondary">{x.question}</div>
                     <p className="mt-2 text-sm text-slate-600">{x.answer}</p>
                     <div className="mt-1 text-xs text-slate-600">Data kind: {x.data_kind}</div>

@@ -255,6 +255,27 @@ class Pm25LiveSnapshotService:
             snapshot.raw_issue_timestamp,
         )
 
+    def refresh_if_stale(self, max_age_s: float = 2 * 3600, cooldown_s: float = 300) -> None:
+        """One live fetch, only when the held reading is old. No worker thread."""
+        from backend.app.data_refresh import refresh_enabled
+
+        if not refresh_enabled():
+            return
+        snap = self.snapshot()
+        age: Optional[float] = None
+        if snap is not None and snap.regions:
+            try:
+                observed = datetime.fromisoformat(next(iter(snap.regions.values())).observed_at)
+                age = time.time() - observed.timestamp()
+            except (TypeError, ValueError):
+                age = None
+        if age is not None and age <= max_age_s:
+            return
+        last = self.last_refresh_started_epoch
+        if last is not None and time.time() - last < cooldown_s:
+            return
+        self._refresh()  # never raises; records last_error
+
     # ------------------------------------------------------------------ reads
 
     def snapshot(self) -> Optional[Pm25LiveSnapshot]:

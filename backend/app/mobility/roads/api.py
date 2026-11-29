@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, Dict, List, Optional
-from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -27,12 +26,16 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/mobility/roads", tags=["mobility", "roads"])
 
 
+# Handlers that call the blocking LTA clients are plain ``def`` on purpose:
+# FastAPI runs those in a thread pool. As ``async def`` they would stall every
+# other request while waiting on LTA.
+
 # ============================================================
 # ROAD WORKS
 # ============================================================
 
 @router.get("/works")
-async def get_road_works(
+def get_road_works(
     limit: int = Query(100, ge=1, le=500, description="Number of records to return"),
     offset: int = Query(0, ge=0, description="Number of records to skip"),
     status: Optional[str] = Query(None, description="Filter by status: active, upcoming, completed"),
@@ -81,7 +84,7 @@ async def get_road_works(
 
 
 @router.get("/works/{event_id}")
-async def get_road_work(event_id: str) -> Dict[str, Any]:
+def get_road_work(event_id: str) -> Dict[str, Any]:
     """Get a specific road work by event ID."""
     try:
         client = RoadWorksApiClient()
@@ -105,7 +108,7 @@ async def get_road_work(event_id: str) -> Dict[str, Any]:
 # ============================================================
 
 @router.get("/openings")
-async def get_road_openings(
+def get_road_openings(
     limit: int = Query(100, ge=1, le=500, description="Number of records to return"),
     offset: int = Query(0, ge=0, description="Number of records to skip"),
     status: Optional[str] = Query(None, description="Filter by status: active, upcoming, completed"),
@@ -144,7 +147,7 @@ async def get_road_openings(
 
 
 @router.get("/openings/{event_id}")
-async def get_road_opening(event_id: str) -> Dict[str, Any]:
+def get_road_opening(event_id: str) -> Dict[str, Any]:
     """Get a specific road opening by event ID."""
     try:
         client = RoadOpeningsApiClient()
@@ -168,7 +171,7 @@ async def get_road_opening(event_id: str) -> Dict[str, Any]:
 # ============================================================
 
 @router.get("/taxi-stands")
-async def get_taxi_stands(
+def get_taxi_stands(
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     bfa_only: bool = Query(False, description="Filter to BFA accessible stands only"),
@@ -202,7 +205,7 @@ async def get_taxi_stands(
 
 
 @router.get("/taxi-stands/{taxi_code}")
-async def get_taxi_stand(taxi_code: str) -> Dict[str, Any]:
+def get_taxi_stand(taxi_code: str) -> Dict[str, Any]:
     """Get a specific taxi stand by code."""
     try:
         raw_stands = TaxiStandsApiClient().fetch()
@@ -221,7 +224,7 @@ async def get_taxi_stand(taxi_code: str) -> Dict[str, Any]:
 # ============================================================
 
 @router.get("/events")
-async def get_road_events(
+def get_road_events(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     event_type: Optional[str] = Query(None, description="Filter by type: road_work, road_opening"),
@@ -289,47 +292,13 @@ async def get_road_events(
 @router.get("/speed-context")
 async def get_road_speed_context() -> Dict[str, Any]:
     """
-    Get current road speed context from TrafficSpeedBands.
-    Provides current road network speed context for the Roads page.
+    Current speeds per road, slowest first, with their age. No forecast.
     """
     try:
-        from backend.app.mobility.traffic.api import TrafficSpeedBandsV2ApiClient
-        from backend.app.mobility.traffic.data import TrafficObservationCSVStore
-        from backend.app.mobility.traffic.predictor import TrafficPredictor
-        
-        store = TrafficObservationCSVStore()
-        predictor = TrafficPredictor()
-        features_df, link_preds, diagnostics = predictor.predict_latest(store)
-        
-        # Aggregate by road
-        road_speeds = {}
-        for pred in link_preds:
-            road = pred.road_name
-            if road not in road_speeds:
-                road_speeds[road] = {"current": [], "predicted": [], "count": 0}
-            road_speeds[road]["current"].append(pred.current_speed)
-            road_speeds[road]["predicted"].append(pred.predicted_speed)
-            road_speeds[road]["count"] += 1
-        
-        # Calculate averages
-        road_summary = []
-        for road, data in road_speeds.items():
-            if data["count"] > 0:
-                avg_current = sum(data["current"]) / len(data["current"])
-                avg_predicted = sum(data["predicted"]) / len(data["predicted"])
-                road_summary.append({
-                    "road": road,
-                    "avg_current_speed": round(avg_current, 1),
-                    "avg_predicted_speed": round(avg_predicted, 1),
-                    "avg_change": round(avg_predicted - avg_current, 1),
-                    "segment_count": data["count"]
-                })
-        
-        return {
-            "timestamp": datetime.now().isoformat(),
-            "roads": road_summary[:50],  # Top 50
-            "total_roads": len(road_summary)
-        }
+        from backend.app.mobility.roads.speed_context import get_speed_context
+
+        # Reads a large CSV on first use, so keep it off the event loop.
+        return await asyncio.to_thread(get_speed_context)
     except Exception as e:
         log.exception("Failed to get road speed context")
         raise HTTPException(status_code=500, detail=f"Failed to get road speed context: {e}")
@@ -370,7 +339,7 @@ async def get_roads_analytics() -> Dict[str, Any]:
 
 
 @router.get("/map-data")
-async def get_map_data() -> Dict[str, Any]:
+def get_map_data() -> Dict[str, Any]:
     """
     Get data for the Roads map visualization.
     Returns geoJSON-like structure for map rendering.

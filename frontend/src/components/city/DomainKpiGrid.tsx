@@ -53,6 +53,7 @@ interface Props {
   /** Domain ids that have at least one grounded finding. */
   domainsWithFindings: Set<string>;
   onOpenInsight: (moduleId: string) => void;
+  loading?: boolean;
 }
 
 /** Metrics to list under the headline, one row each. The headline itself is
@@ -68,6 +69,7 @@ export default function DomainKpiGrid({
   modules,
   domainsWithFindings,
   onOpenInsight,
+  loading = false,
 }: Props) {
   return (
     <section aria-labelledby="domain-performance-heading">
@@ -222,7 +224,9 @@ export default function DomainKpiGrid({
 
       {!modules || modules.length === 0 ? (
         <p data-testid="kpi-grid-empty" className="text-sm text-slate-500">
-          No domain data available.
+          {loading
+            ? "Loading domain data. The first load can take up to a minute."
+            : "No domain data available."}
         </p>
       ) : null}
     </section>

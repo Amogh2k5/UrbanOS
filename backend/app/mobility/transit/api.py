@@ -998,6 +998,8 @@ def _now_iso() -> str:
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
 
+from backend.app import data_refresh
+
 from backend.app.mobility.transit.data import (
     TransitCollector,
     collect_transit_reference_once,
@@ -1027,6 +1029,15 @@ async def get_transit_status(
     try:
         store = TransitDataStore()
         stats = store.get_stats()
+        reference_notice = None
+        if not all(stats[k] for k in ("bus_services", "bus_routes", "bus_stops")):
+            if data_refresh.bus_reference.start():
+                reference_notice = "Bus reference data is being fetched from LTA; counts will update."
+            else:
+                reference_notice = (
+                    data_refresh.bus_reference.error
+                    or "Bus reference data has not been collected."
+                )
         all_alerts = store.get_latest_train_alerts(limit=limit_alerts * 3)  # fetch more to filter
         # Filter to only metro/rail for train alerts (exclude bus)
         train_alerts = [a for a in all_alerts if a.category in ("metro", "rail")]
@@ -1040,6 +1051,7 @@ async def get_transit_status(
             bus_routes_count=stats["bus_routes"],
             bus_stops_count=stats["bus_stops"],
             active_train_alerts=active_train_count,
+            reference_notice=reference_notice,
             train_alerts=[
                 TrainAlertResponse(
                     line=a.line,

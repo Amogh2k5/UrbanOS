@@ -351,6 +351,15 @@ class _StubService:
         }
 
 
+
+@pytest.fixture(autouse=True)
+def _forecast_validated(monkeypatch):
+    """These tests cover the forecast pipeline, whatever the shipped setting."""
+    monkeypatch.setattr(
+        "backend.app.mobility.traffic.predictor.FORECAST_ENABLED", True
+    )
+
+
 class TestTrafficPredictEndpoint:
     @pytest.fixture()
     def client(self):
@@ -416,6 +425,7 @@ class TestTrafficPredictEndpoint:
         assert resp.status_code == 200
         payload = resp.json()
         assert payload["is_ml_model"] is True
+        assert "less accurate" in payload["reliability_warning"]
         assert payload["prediction_horizon_minutes"] == 5
         assert len(payload["link_predictions"]) == 2
         divisions = {d["division"] for d in payload["divisions"]}

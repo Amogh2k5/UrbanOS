@@ -2,6 +2,7 @@
 
 import Map, { Layer, NavigationControl, Source } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
+import '@/components/map/maplibreWorker';
 import type { MapLayerMouseEvent, StyleSpecification } from "maplibre-gl";
 import type { WasteFacilityKind, WasteMapCollection, WasteMapFeature } from "@/services/api";
 import { KIND_COLOR } from "./WasteMapColors";

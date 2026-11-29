@@ -469,13 +469,18 @@ class WeatherForecastCollector:
         self.api_client = api_client or WeatherApiClient()
         self.store = store or WeatherForecastStore()
 
-    def collect_once(self) -> "WeatherCollectionResult":
-        """Perform one collection run: fetch, normalize, store."""
+    def collect_once(self, date: Optional[str] = None) -> "WeatherCollectionResult":
+        """Perform one collection run: fetch, normalize, store.
+
+        ``date`` (YYYY-MM-DD) collects the forecast NEA issued on that day.
+        """
         errors: List[str] = []
         timestamp = datetime.now(SG_OFFSET).isoformat()
 
         try:
-            snapshot: WeatherLiveSnapshot = self.api_client.fetch()
+            snapshot: WeatherLiveSnapshot = (
+                self.api_client.fetch(date=date) if date else self.api_client.fetch()
+            )
         except Exception as e:
             error_msg = f"API fetch failed: {e}"
             log.error(error_msg)

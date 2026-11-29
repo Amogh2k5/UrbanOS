@@ -13,7 +13,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { domainCardClass } from '@/components/city/presentation';
-import { formatSingaporeDate } from '@/services/time';
+import { formatSingaporeDate, formatSingaporeDateTime } from '@/services/time';
 import {
   fetchRoadWorks,
   fetchRoadOpenings,
@@ -54,10 +54,10 @@ function getStatusBadge(status: 'active' | 'upcoming' | 'completed') {
 
 function getOwnershipBadge(ownership: string) {
   const colors: Record<string, string> = {
-    LTA: 'bg-blue-500/20 text-blue-700 border-blue-500/30',
-    Private: 'bg-purple-500/20 text-purple-700 border-purple-500/30',
-    CCS: 'bg-emerald-500/20 text-emerald-700 border-emerald-500/30',
-    SMRT: 'bg-orange-500/20 text-orange-700 border-orange-500/30',
+    LTA: 'bg-slate-200 text-slate-900 border-slate-300',
+    Private: 'bg-slate-200 text-slate-900 border-slate-300',
+    CCS: 'bg-slate-200 text-slate-900 border-slate-300',
+    SMRT: 'bg-slate-200 text-slate-900 border-slate-300',
   };
   const style = colors[ownership] || 'bg-slate-200 text-slate-500 border-slate-300';
   return (
@@ -100,7 +100,7 @@ function StatusFilters({ active, onChange, labels }: { active: 'all' | 'active' 
           onClick={() => onChange(filter)}
           className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
             active === filter
-              ? 'bg-blue-500/20 text-blue-700 border border-blue-500/30'
+              ? 'bg-primary text-obsidian border border-primary-dim'
               : 'text-slate-600 hover:text-slate-900 border border-slate-200'
           }`}
         >
@@ -247,14 +247,23 @@ export default function RoadsPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Fetch Speed Context
+  // Fetch Speed Context, and check again while newer readings are being fetched
   useEffect(() => {
     let cancelled = false;
-    fetchRoadSpeedContext()
-      .then((data) => { if (!cancelled) { setSpeedContext(data); setSpeedContextError(null); } })
-      .catch((err: Error) => { if (!cancelled) setSpeedContextError(err.message); })
-      .finally(() => { if (!cancelled) setSpeedContextLoading(false); });
-    return () => { cancelled = true; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      fetchRoadSpeedContext()
+        .then((data: RoadSpeedContext) => {
+          if (cancelled) return;
+          setSpeedContext(data);
+          setSpeedContextError(null);
+          if (data.refreshing) timer = setTimeout(load, 30_000);
+        })
+        .catch((err: Error) => { if (!cancelled) setSpeedContextError(err.message); })
+        .finally(() => { if (!cancelled) setSpeedContextLoading(false); });
+    };
+    load();
+    return () => { cancelled = true; clearTimeout(timer); };
   }, []);
 
   // Filter data for display
@@ -295,7 +304,7 @@ export default function RoadsPage() {
           )}
 
           {analytics && !analyticsLoading && !analyticsError && (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="lime-lead grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               <KPICard label="Active Road Works" value={analytics.road_works.active} icon={Construction} />
               <KPICard label="Upcoming Works" value={analytics.road_works.upcoming} icon={TrendingUp} />
               <KPICard label="Road Openings" value={analytics.road_openings.upcoming} icon={Truck} />
@@ -310,7 +319,7 @@ export default function RoadsPage() {
           )}
 
           {analytics && !analyticsLoading && !analyticsError && (
-            <div className="mt-4 glass-panel p-4 rounded-lg border border-slate-200">
+            <div className="slate-card mt-4 glass-panel p-4 rounded-lg border border-slate-200">
               <div className="text-xs text-slate-500 mb-2">Ownership Breakdown</div>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(analytics.taxi_stands.by_ownership).map(([key, val]) => (
@@ -327,8 +336,18 @@ export default function RoadsPage() {
         <section className="mb-6">
           <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
             <TrendingUp size={20} className="text-primary" />
-            <span>Road Speed Context (Live)</span>
+            <span>Road Speed Context{speedContext && !speedContext.is_stale ? ' (Live)' : ''}</span>
           </h3>
+
+          {speedContext && (speedContext.is_stale || speedContext.refreshing || speedContext.refresh_error) && (
+            <div role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-800">
+              {speedContext.is_stale && (speedContext.observed_at
+                ? `Not live: these speeds come from traffic readings taken ${formatSingaporeDateTime(speedContext.observed_at)} SGT. `
+                : 'No traffic readings are available yet. ')}
+              {speedContext.refreshing && 'Fetching newer readings from LTA; this takes a few minutes. '}
+              {speedContext.refresh_error}
+            </div>
+          )}
 
           {speedContextLoading && !speedContext && (
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -350,7 +369,8 @@ export default function RoadsPage() {
           {speedContext && !speedContextLoading && !speedContextError && (
             <div className="space-y-2">
               <div className="text-xs text-slate-500">
-                Showing top 10 of {speedContext.total_roads} roads by speed change (predicted vs current)
+                Slowest {Math.min(10, speedContext.roads.length)} of {speedContext.total_roads} roads with at least {speedContext.min_segments} readings, by current average speed.
+                {speedContext.excluded_segments > 0 && ` ${speedContext.excluded_segments} road links without a usable speed are left out.`}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -358,8 +378,6 @@ export default function RoadsPage() {
                     <tr className="text-slate-500 border-b border-slate-200">
                       <th className="text-left p-3 font-medium">Road</th>
                       <th className="text-right p-3 font-medium">Current</th>
-                      <th className="text-right p-3 font-medium">Predicted</th>
-                      <th className="text-right p-3 font-medium">Change</th>
                       <th className="text-right p-3 font-medium">Segments</th>
                     </tr>
                   </thead>
@@ -370,12 +388,6 @@ export default function RoadsPage() {
                           {road.road}
                         </td>
                         <td className="p-3 text-right font-mono text-slate-800">{road.avg_current_speed.toFixed(1)} km/h</td>
-                        <td className="p-3 text-right font-mono text-slate-800">{road.avg_predicted_speed.toFixed(1)} km/h</td>
-                        <td className="p-3 text-right font-mono">
-                          <span className={road.avg_change > 0 ? 'text-green-800' : road.avg_change < 0 ? 'text-red-700' : 'text-slate-500'}>
-                            {road.avg_change > 0 ? '+' : ''}{road.avg_change.toFixed(1)} km/h
-                          </span>
-                        </td>
                         <td className="p-3 text-right font-mono text-slate-500">{road.segment_count}</td>
                       </tr>
                     ))}
@@ -495,7 +507,7 @@ export default function RoadsPage() {
                 <DataTable
                   data={taxiStands}
                   columns={[
-                    { key: 'taxi_code', header: 'Code', render: (s) => <span className="font-mono text-blue-700">{s.taxi_code}</span> },
+                    { key: 'taxi_code', header: 'Code', render: (s) => <span className="font-mono text-slate-900">{s.taxi_code}</span> },
                     { key: 'name', header: 'Name', render: (s) => <span className="text-slate-800 truncate max-w-[250px]" title={s.name}>{s.name}</span> },
                     { key: 'type', header: 'Type', render: (s) => <span className="text-slate-600 text-xs capitalize">{s.type.toLowerCase()}</span> },
                     { key: 'ownership', header: 'Ownership', render: (s) => getOwnershipBadge(s.ownership) },
@@ -529,7 +541,8 @@ export default function RoadsPage() {
                 {speedContext && !speedContextLoading && !speedContextError && (
                   <div className="space-y-2">
                     <div className="text-xs text-slate-500">
-                      Showing top 10 of {speedContext.total_roads} roads by speed change (predicted vs current)
+                      Slowest {Math.min(10, speedContext.roads.length)} of {speedContext.total_roads} roads with at least {speedContext.min_segments} readings, by current average speed.
+                {speedContext.excluded_segments > 0 && ` ${speedContext.excluded_segments} road links without a usable speed are left out.`}
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
@@ -537,8 +550,6 @@ export default function RoadsPage() {
                           <tr className="text-slate-500 border-b border-slate-200">
                             <th className="text-left p-3 font-medium">Road</th>
                             <th className="text-right p-3 font-medium">Current</th>
-                            <th className="text-right p-3 font-medium">Predicted</th>
-                            <th className="text-right p-3 font-medium">Change</th>
                             <th className="text-right p-3 font-medium">Segments</th>
                           </tr>
                         </thead>
@@ -547,8 +558,6 @@ export default function RoadsPage() {
                             <tr key={`${road.road}-${idx}`} className="border-b border-slate-200 hover:bg-slate-100/30 transition-colors">
                               <td className="p-3 font-mono text-slate-800 truncate max-w-[200px]" title={road.road}>{road.road}</td>
                               <td className="p-3 text-right font-mono text-slate-800">{road.avg_current_speed.toFixed(1)} km/h</td>
-                              <td className="p-3 text-right font-mono text-slate-800">{road.avg_predicted_speed.toFixed(1)} km/h</td>
-                              <td className="p-3 text-right font-mono"><span className={road.avg_change > 0 ? 'text-green-800' : road.avg_change < 0 ? 'text-red-700' : 'text-slate-500'}>{road.avg_change > 0 ? '+' : ''}{road.avg_change.toFixed(1)} km/h</span></td>
                               <td className="p-3 text-right font-mono text-slate-500">{road.segment_count}</td>
                             </tr>
                           ))}

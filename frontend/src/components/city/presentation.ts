@@ -268,7 +268,11 @@ export function formatKpiValue(value: unknown, unit?: string | null): string | n
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return null;
-    const rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
+    let rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
+    // Five digits and up get separators; shorter numbers (and years) stay plain.
+    if (Math.abs(value) >= 10_000) {
+      rounded = Number(rounded).toLocaleString("en-SG", { maximumFractionDigits: 1 });
+    }
     return unit ? `${rounded} ${unit}` : rounded;
   }
   const text = String(value);

@@ -922,7 +922,33 @@ def _generic_findings(domain: str, data: Dict[str, Any]) -> List[Finding]:
     )]
 
 
+def _weather_findings(data: Dict[str, Any]) -> List[Finding]:
+    """Temperature headline plus the NEA forecast, when the report has one."""
+    findings = _generic_findings("weather", data)
+    general = data.get("general")
+    if not isinstance(general, dict) or not general.get("forecast_text"):
+        return findings
+    evidence = [f"Forecast = {general['forecast_text']}"]
+    low, high = general.get("temperature_low_c"), general.get("temperature_high_c")
+    if low is not None and high is not None:
+        evidence.append(f"Forecast temperature range = {low} to {high} °C")
+    start, end = general.get("valid_period_start"), general.get("valid_period_end")
+    if start and end:
+        evidence.append(f"Forecast valid from {start} to {end}")
+    findings.append(_mk(
+        "weather", "forecast", "Weather forecast",
+        f"NEA forecast: {general['forecast_text']}.",
+        question="What is the weather forecast?",
+        category="forecast",
+        evidence=evidence,
+        observed_at=_iso(data.get("issue_timestamp") or data.get("snapshot_at")),
+        freshness="recent", data_kind="forecast",
+    ))
+    return findings
+
+
 _BUILDERS: Dict[str, Callable[[Dict[str, Any]], List[Finding]]] = {
+    "weather": _weather_findings,
     "traffic": _traffic_findings,
     "fire": _fire_findings,
     "crime": _crime_findings,

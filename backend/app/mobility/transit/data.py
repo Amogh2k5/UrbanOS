@@ -349,6 +349,7 @@ class TransitStatusResponse(BaseModel):
     bus_routes_count: int
     bus_stops_count: int
     active_train_alerts: int
+    reference_notice: Optional[str] = None
     train_alerts: List["TrainAlertResponse"] = Field(default_factory=list)
     limitations: List[str] = Field(default_factory=list)
 

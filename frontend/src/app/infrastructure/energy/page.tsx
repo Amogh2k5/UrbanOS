@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Sun, Zap, RefreshCw, AlertTriangle, Database } from "lucide-react";
 import { fetchEnergyReport } from "@/services/api";
+import { domainCardClass } from "@/components/city/presentation";
 
 type Report = {
   generated_at: string; status: string; summary: string; key_metrics: Record<string, unknown>;
@@ -53,7 +54,7 @@ export default function EnergyPage() {
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 md:px-8">
     <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
-        <div className="mb-2 flex items-center gap-2 text-sm font-medium text-amber-700"><Zap size={16} /> INFRASTRUCTURE / ENERGY</div>
+        <div className="mb-2 flex items-center gap-2 text-sm font-medium text-secondary"><Zap size={16} /> INFRASTRUCTURE / ENERGY</div>
         <h1 className="text-3xl font-bold tracking-tight text-slate-950">Energy Intelligence</h1>
         <p className="mt-2 max-w-3xl text-slate-600">Singapore electricity demand, energy consumption and solar indicators from historical datasets.</p>
       </div>
@@ -63,11 +64,11 @@ export default function EnergyPage() {
     {error && <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800"><div className="flex items-center gap-2 font-semibold"><AlertTriangle size={18} /> Energy data unavailable</div><p className="mt-1 text-sm">{error}. Check that the UrbanOS backend is running, then refresh.</p></section>}
     {loading && !report && <section className={card}><p className="animate-pulse text-slate-500">Loading energy data…</p></section>}
     {report && <>
-      <section className={`rounded-2xl border p-4 ${report.status === "OK" ? "border-amber-200 bg-amber-50" : report.status === "PARTIAL" ? "border-amber-200 bg-amber-50" : "border-rose-200 bg-rose-50"}`}>
+      <section className={`rounded-2xl border p-4 ${report.status === "OK" ? "slate-card" : report.status === "PARTIAL" ? "border-amber-200 bg-amber-50" : "border-rose-200 bg-rose-50"}`}>
         <div className="flex items-start gap-3"><Database size={20} className="mt-0.5 shrink-0" /><div><p className="font-semibold text-slate-900">Data status: {report.status}</p><p className="mt-1 text-sm text-slate-700">{report.summary}</p><p className="mt-2 text-xs text-slate-500">Report generated {new Date(report.generated_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })} · Historical/latest-available statistics, not live telemetry.</p></div></div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="lime-lead grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={<Activity size={19} />} label="Latest peak system demand" value={metrics.latest_peak_demand_mw == null ? "Unavailable" : `${fmt(metrics.latest_peak_demand_mw)} MW`} note={String(metrics.latest_peak_demand_period ?? "No period available")} />
         <Metric icon={<Activity size={19} />} label="Historical peak demand" value={metrics.max_peak_demand_mw == null ? "Unavailable" : `${fmt(metrics.max_peak_demand_mw)} MW`} note="Maximum in verified monthly dataset" />
         <Metric icon={<Sun size={19} />} label="Solar capacity" value={metrics.latest_solar_capacity_mwp == null ? "Unavailable" : `${fmt(metrics.latest_solar_capacity_mwp, 2)} MWp`} note={`Historical year: ${metrics.latest_solar_capacity_year ?? "unavailable"}`} />
@@ -75,21 +76,21 @@ export default function EnergyPage() {
       </section>
 
     <section className="grid min-w-0 gap-5 lg:grid-cols-2">
-        <div className={`${card} min-w-0 bg-amber-50/70`}>
+        <div className={`${card} min-w-0`}>
           <div className="mb-1 flex items-center justify-between"><h2 className={heading}>Monthly peak system demand</h2><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">MW</span></div>
           <p className={`${sub} mb-5`}>Latest 24 available monthly observations; dataset ends July 2021.</p>
           {demand.length ? <div role="list" aria-label="Monthly peak system demand observations" className="max-h-72 space-y-2 overflow-y-auto pr-2">
-            {demand.map(x => <div role="listitem" key={x.period} className="grid min-w-0 grid-cols-[minmax(6.5rem,auto)_1fr_auto] items-center gap-3 text-xs sm:text-sm" title={`${x.period}: ${fmt(x.value_mw)} MW`}><span className="whitespace-nowrap text-slate-700">{x.period}</span><div className="h-3 min-w-0 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-amber-500" style={{width:`${Math.max(1, (x.value_mw ?? 0) / maxDemand * 100)}%`}} /></div><span className="whitespace-nowrap text-right font-medium text-slate-800">{fmt(x.value_mw)} MW</span></div>)}
+            {demand.map(x => <div role="listitem" key={x.period} className="grid min-w-0 grid-cols-[minmax(6.5rem,auto)_1fr_auto] items-center gap-3 text-xs sm:text-sm" title={`${x.period}: ${fmt(x.value_mw)} MW`}><span className="whitespace-nowrap text-slate-700">{x.period}</span><div className="h-3 min-w-0 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-card" style={{width:`${Math.max(1, (x.value_mw ?? 0) / maxDemand * 100)}%`}} /></div><span className="whitespace-nowrap text-right font-medium text-slate-800">{fmt(x.value_mw)} MW</span></div>)}
           </div> : <Empty>No peak-demand observations are currently available.</Empty>}
         </div>
-        <div className={`${card} min-w-0 bg-amber-50/70`}>
+        <div className={`${card} min-w-0`}>
           <div className="mb-1 flex items-center justify-between"><h2 className={heading}>Solar capacity history</h2><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">MWp</span></div>
           <p className={`${sub} mb-5`}>Historical installed grid-connected solar PV capacity by user type.</p>
-          {solarYears.length ? <div className="space-y-3">{solarYears.map(([year, value]) => <div key={year} className="grid grid-cols-[44px_1fr_72px] items-center gap-3 text-sm"><span className="text-slate-500">{year}</span><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-400" style={{width:`${value/maxSolar*100}%`}}/></div><span className="text-right font-medium text-slate-700">{fmt(value, 1)}</span></div>)}</div> : <Empty>Solar capacity records are currently unavailable.</Empty>}
+          {solarYears.length ? <div className="space-y-3">{solarYears.map(([year, value]) => <div key={year} className="grid grid-cols-[44px_1fr_72px] items-center gap-3 text-sm"><span className="text-slate-500">{year}</span><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-secondary" style={{width:`${value/maxSolar*100}%`}}/></div><span className="text-right font-medium text-slate-700">{fmt(value, 1)}</span></div>)}</div> : <Empty>Solar capacity records are currently unavailable.</Empty>}
         </div>
       </section>
 
-      <section className={`${card} bg-amber-50/50`}>
+      <section className={`${card}`}>
         <h2 className={heading}>Energy consumption by sector and product</h2>
         <p className={`${sub} mb-4`}>Annual total final energy consumption, 2009–2019. Values are in ktoe; this is not electricity-only consumption.</p>
         {report.consumption.length ? <div className="max-h-[380px] overflow-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead className="sticky top-0 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="p-3">Year</th><th className="p-3">Sector</th><th className="p-3">Energy product</th><th className="p-3 text-right">Consumption (ktoe)</th></tr></thead><tbody>{report.consumption.map((x,i)=><tr key={`${x.year}-${x.sector}-${x.energy_product}-${i}`} className="border-t border-slate-100"><td className="p-3">{x.year}</td><td className="p-3">{x.sector ?? "—"}</td><td className="p-3">{x.energy_product ?? "—"}</td><td className="p-3 text-right font-medium">{fmt(x.consumption_ktoe, 2)}</td></tr>)}</tbody></table></div> : <Empty>Consumption records are currently unavailable.</Empty>}
@@ -107,12 +108,12 @@ export default function EnergyPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5"><h2 className={heading}>Data limitations</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">{report.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></section>
+      <section className="slate-card rounded-2xl border border-slate-200 bg-slate-50 p-5"><h2 className={heading}>Data limitations</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">{report.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></section>
     </>}
   </main>;
 }
 
 function Metric({icon,label,value,note}:{icon:React.ReactNode;label:string;value:string;note:string}) {
-  return <div className="rounded-2xl border border-amber-700 bg-amber-700 p-5 shadow-sm"><div className="mb-3 flex items-center justify-between"><span className="text-sm text-white/90">{label}</span><span className="text-white">{icon}</span></div><p className="text-2xl font-bold tracking-tight text-white">{value}</p><p className="mt-2 text-xs text-white/90">{note}</p></div>;
+  return <div className={domainCardClass("energy", "p-5")}><div className="mb-3 flex items-center justify-between"><span className="text-sm text-white/90">{label}</span><span className="text-white">{icon}</span></div><p className="text-2xl font-bold tracking-tight text-white">{value}</p><p className="mt-2 text-xs text-white/90">{note}</p></div>;
 }
 function Empty({children}:{children:React.ReactNode}) { return <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{children}</div>; }

@@ -2,11 +2,11 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { fetchTrafficReport, fetchTrafficPrediction, type TrafficPredictionResponse, type TrafficDivisionForecast } from '@/services/api';
+import { fetchTrafficReport, fetchTrafficPrediction, FORECAST_OFF, type TrafficPredictionResponse, type TrafficDivisionForecast } from '@/services/api';
 import { Car, TrendingUp } from 'lucide-react';
 import TrafficMap from './TrafficMap';
 import { domainCardClass } from '@/components/city/presentation';
-import { formatSingaporeTime } from "@/services/time";
+import { formatSingaporeTime, formatSingaporeDateTime } from "@/services/time";
 
 const DIVISION_ORDER = [
   'Central',
@@ -109,6 +109,7 @@ export default function TrafficPage() {
       } catch (err: any) {
         if (cancelled) return;
         setForecastError(err.message);
+        if (err.message === FORECAST_OFF) setPrediction(null);
       } finally {
         if (cancelled) return;
         // A failed refresh must not erase the last successful prediction
@@ -133,6 +134,9 @@ export default function TrafficPage() {
   const overallCongestion = liveData?.overall_congestion_level || 'unknown';
   const currentAvgSpeed = liveData?.overall_average_speed ?? null;
 
+  // A switched-off forecast is left out of the page altogether.
+  const forecastOff = forecastError === FORECAST_OFF;
+
   const divisions = prediction?.divisions || [];
   const divisionMap = new Map(divisions.map((d) => [d.division, d]));
   const orderedDivisions = DIVISION_ORDER.map((code) => {
@@ -149,12 +153,12 @@ export default function TrafficPage() {
       <div className="flex flex-col flex-grow min-h-0 overflow-y-auto custom-scrollbar">
         {/* Header */}
         <div className="mb-6 flex items-center gap-3">
-          <Car size={24} className="text-[var(--color-primary)]" />
-          <h2 className="text-2xl font-heading text-[var(--color-primary)]">Traffic Intelligence</h2>
+          <Car size={24} className="text-slate-900" />
+          <h2 className="text-2xl font-heading text-slate-900">Traffic Intelligence</h2>
         </div>
 
         {/* Compact KPI Row — driven ONLY by the Live request */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className={`lime-lead grid grid-cols-2 gap-4 mb-6 ${forecastOff ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
           <div className={`${domainCardClass("traffic", "p-4 rounded-lg shadow-sm")}`}>
             <div className="text-xs text-white/90 uppercase tracking-wider mb-1">Current Avg Speed</div>
             <div className="text-2xl font-bold text-white">{currentAvgSpeed !== null ? `${currentAvgSpeed.toFixed(1)} km/h` : '--'}</div>
@@ -167,6 +171,7 @@ export default function TrafficPage() {
             <div className="text-xs text-white/90 uppercase tracking-wider mb-1">Live Incidents</div>
             <div className="text-2xl font-bold text-white">{activeIncidentsCount}</div>
           </div>
+          {!forecastOff && (
 <div className={`${domainCardClass("traffic", "p-4 rounded-lg shadow-sm")}`}>
              <div className="text-xs text-white/90 uppercase tracking-wider mb-1">Next 5‑min Forecast</div>
              <div className="flex items-center gap-2 text-lg font-bold text-white">
@@ -179,6 +184,7 @@ export default function TrafficPage() {
                )}
              </div>
            </div>
+          )}
         </div>
 
         {/* Live-scoped status: loading/error NEVER affects Forecast */}
@@ -202,6 +208,7 @@ export default function TrafficPage() {
         </div>
 
         {/* Forecast Section — driven ONLY by the Forecast request */}
+        {!forecastOff && (
         <section className="mb-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-primary flex items-center gap-2 uppercase tracking-widest text-xs">
@@ -210,10 +217,16 @@ export default function TrafficPage() {
             </h3>
             {prediction && (
               <div className="text-xs text-slate-500 font-mono">
-                Target: {formatSingaporeTime(prediction.target_timestamp)} SGT
+                Based on readings from {formatSingaporeDateTime(prediction.prediction_timestamp)} SGT · Target: {formatSingaporeTime(prediction.target_timestamp)} SGT
               </div>
             )}
           </div>
+
+          {prediction?.reliability_warning && (
+            <div role="status" className="mb-4 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-800">
+              {prediction.reliability_warning}
+            </div>
+          )}
 
           {forecastLoading && !prediction ? (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -271,6 +284,7 @@ export default function TrafficPage() {
             </>
           )}
         </section>
+        )}
       </div>
     </div>
   );

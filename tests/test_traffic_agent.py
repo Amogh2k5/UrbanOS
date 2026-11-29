@@ -27,6 +27,14 @@ from backend.app.mobility.traffic.geo_zones import get_all_zones, get_zone
 from backend.app.mobility.traffic.predictor import LinkPrediction
 from backend.app.mobility.traffic.prediction_service import PredictionBundle
 
+
+@pytest.fixture(autouse=True)
+def _forecast_validated(monkeypatch):
+    """These tests cover the forecast pipeline, whatever the shipped setting."""
+    monkeypatch.setattr(
+        "backend.app.mobility.traffic.predictor.FORECAST_ENABLED", True
+    )
+
 # ---------------------------------------------------------------------------
 # Prediction bundle fixtures
 # ---------------------------------------------------------------------------

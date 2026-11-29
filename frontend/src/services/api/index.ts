@@ -101,6 +101,9 @@ export async function fetchTrafficReport(): Promise<any> {
   }
 }
 
+/** Error message used when the backend has the traffic forecast switched off. */
+export const FORECAST_OFF = 'forecast_off';
+
 export async function fetchTrafficPrediction(): Promise<any> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120_000); // 120 seconds
@@ -113,11 +116,12 @@ export async function fetchTrafficPrediction(): Promise<any> {
       let detail = response.statusText;
       try {
         const errJson = await response.json();
-        if (errJson?.detail?.message) detail = errJson.detail.message;
+        if (errJson?.detail?.reason === 'forecast_withheld') detail = FORECAST_OFF;
+        else if (errJson?.detail?.message) detail = errJson.detail.message;
         else if (errJson?.detail?.error) detail = errJson.detail.error;
         else if (errJson?.message) detail = errJson.message;
       } catch {}
-      throw new Error(`Failed to fetch traffic prediction: ${detail}`);
+      throw new Error(detail === FORECAST_OFF ? FORECAST_OFF : `Failed to fetch traffic prediction: ${detail}`);
     }
     return response.json();
   } catch (err) {
@@ -204,7 +208,7 @@ export interface Pm25PredictionResponse {
 
 export async function fetchPm25Prediction(t0?: string): Promise<any> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30_000); // 30 seconds
+  const timeoutId = setTimeout(() => controller.abort(), 90_000); // the first call may backfill missing inputs
   const url = new URL(`${API_BASE}/api/pollution/predict`);
   if (t0) {
     url.searchParams.set('t0', t0);
@@ -438,14 +442,27 @@ export interface RoadsAnalytics {
 
 export interface RoadSpeedContext {
   timestamp: string;
+  /** Time of the traffic readings behind these numbers. */
+  observed_at: string | null;
+  /** True when the readings are too old to be presented as live. */
+  is_stale: boolean;
+  source: 'live_lta' | 'saved_csv' | null;
+  /** True while newer readings are being fetched in the background. */
+  refreshing: boolean;
+  refresh_error: string | null;
+  forecast_available: boolean;
+  forecast_unavailable_reason: string;
+  /** Slowest roads first. */
   roads: {
     road: string;
     avg_current_speed: number;
-    avg_predicted_speed: number;
-    avg_change: number;
     segment_count: number;
   }[];
   total_roads: number;
+  /** Only roads with at least this many readings are ranked. */
+  min_segments: number;
+  /** Road links left out of the averages for having no usable speed. */
+  excluded_segments: number;
 }
 
 export interface MapFeature {
@@ -625,6 +642,8 @@ export interface TrafficPredictionResponse {
   prediction_horizon_minutes: number;
   model: string;
   is_ml_model: boolean;
+  /** Shown beside the forecast whenever present. */
+  reliability_warning?: string;
   source: string;
   diagnostics: Record<string, any>;
   link_predictions: TrafficLinkPrediction[];

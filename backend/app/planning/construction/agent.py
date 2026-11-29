@@ -118,7 +118,7 @@ def build_report(state: ConstructionAgentState) -> ConstructionAgentState:
         report = build_construction_report(state.snapshot)
         # Source-level failures are also surfaced as warnings, while the
         # snapshot's original errors remain in the report's errors array.
-        report.warnings.extend(state.warnings)
+        report.warnings = list(dict.fromkeys([*report.warnings, *state.warnings]))
         state.report = report
     except Exception as e:
         state.errors.append(f"Failed to build construction report: {e}")

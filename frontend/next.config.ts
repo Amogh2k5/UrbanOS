@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: {
-    position: 'bottom-right'
+    position: 'bottom-left'
   },
   output: 'standalone',
   // The npm project lives in frontend/, but a stray root package-lock.json makes

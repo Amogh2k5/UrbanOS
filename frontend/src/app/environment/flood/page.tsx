@@ -114,7 +114,7 @@ export default function FloodPage() {
   const formatSourceBadge = (source: string) => {
     const s = source.toLowerCase();
     if (s.includes('offline_fixture')) {
-      return <span className="px-2 py-1 bg-purple-50 text-purple-800 border border-purple-200 rounded text-xs tracking-wider uppercase">OFFLINE FIXTURE</span>;
+      return <span className="px-2 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded text-xs tracking-wider uppercase">OFFLINE FIXTURE</span>;
     }
     if (s.includes('historical')) {
       return <span className="px-2 py-1 bg-yellow-50 text-yellow-800 border border-yellow-200 rounded text-xs tracking-wider uppercase">HISTORICAL</span>;
@@ -157,7 +157,7 @@ export default function FloodPage() {
       
       <div className="flex flex-col flex-grow min-h-0 overflow-y-auto custom-scrollbar gap-6 pb-8">
         
-        <h2 className="text-2xl font-heading text-[var(--color-primary)] flex items-center gap-3">
+        <h2 className="text-2xl font-heading text-slate-900 flex items-center gap-3">
           <Waves size={24} />
           Rain & Flood Intelligence Dashboard
         </h2>
@@ -180,7 +180,7 @@ export default function FloodPage() {
           </div>
 
           {/* Why This Risk? */}
-          <div className="glass-panel p-6 rounded-lg md:col-span-2 border-l-4 border-cyan-200">
+          <div className="slate-card glass-panel p-6 rounded-lg md:col-span-2 border-l-4 border-primary">
             <h3 className="font-bold text-lg mb-4 text-primary flex items-center gap-2 uppercase tracking-widest text-xs">
               <Target size={16} /> Why This Risk?
             </h3>
@@ -188,7 +188,7 @@ export default function FloodPage() {
               <ul className="space-y-3">
                 {data.primary_risk_factors.map((factor, i) => (
                   <li key={i} className="flex gap-3 text-sm text-slate-700">
-                    <span className="text-cyan-500 flex-shrink-0 mt-0.5">&bull;</span>
+                    <span className="text-secondary flex-shrink-0 mt-0.5">&bull;</span>
                     <span className="font-semibold tracking-wide">{factor}</span>
                   </li>
                 ))}
@@ -202,10 +202,10 @@ export default function FloodPage() {
         {/* ROW 2: CURRENT REGIONAL RAINFALL & WEATHER */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           {/* SINGAPORE (PRIMARY) */}
-          <div className="glass-panel p-6 rounded-lg border-l-4 border-indigo-200">
-            <h3 className="font-bold text-lg mb-4 text-indigo-700 flex items-center justify-between uppercase tracking-widest text-xs">
+          <div className="slate-card glass-panel p-6 rounded-lg border-l-4 border-slate-300">
+            <h3 className="font-bold text-lg mb-4 text-slate-900 flex items-center justify-between uppercase tracking-widest text-xs">
               <span className="flex items-center gap-2"><CloudRain size={16} /> Singapore</span>
-              <span className="px-2 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[10px] tracking-wider font-bold">PRIMARY</span>
+              <span className="px-2 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded text-[10px] tracking-wider font-bold">PRIMARY</span>
             </h3>
             {data.singapore_rainfall?.available ? (
               <div className="space-y-4">
@@ -266,9 +266,9 @@ export default function FloodPage() {
 
           {/* Regional 24-Hour Forecast */}
           {data.regional_weather?.singapore_forecast_text && (
-            <div className="glass-panel p-4 rounded-lg border border-amber-500/30 bg-amber-50">
+            <div className="slate-card glass-panel p-4 rounded-lg border border-amber-500/30">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-bold text-sm text-amber-700 flex items-center gap-2 uppercase tracking-widest text-xs">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 uppercase tracking-widest text-xs">
                   <Calendar size={14} />
                   <span>24-Hour Forecast</span>
                 </h3>
@@ -284,10 +284,10 @@ export default function FloodPage() {
           )}
 
           {/* SUMATRA (SUPPORTING) */}
-          <div className="glass-panel p-6 rounded-lg border-l-4 border-blue-200">
+          <div className="slate-card glass-panel p-6 rounded-lg border-l-4 border-slate-300">
             <h3 className="font-bold text-lg mb-4 text-secondary flex items-center justify-between uppercase tracking-widest text-xs">
               <span className="flex items-center gap-2"><CloudRain size={16} /> Sumatra</span>
-              <span className="px-2 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded text-[10px] tracking-wider font-bold">SUPPORTING</span>
+              <span className="px-2 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded text-[10px] tracking-wider font-bold">SUPPORTING</span>
             </h3>
             {data.sumatra_rainfall?.available ? (
               <div className="space-y-4">
@@ -308,7 +308,7 @@ export default function FloodPage() {
         </div>
 
         {/* ROW 3: ALERTS */}
-        <div className="glass-panel p-6 rounded-lg">
+        <div className="slate-card glass-panel p-6 rounded-lg">
           <h3 className="font-bold text-lg mb-4 text-primary flex items-center gap-2 uppercase tracking-widest text-xs">
             <AlertTriangle size={16} /> Active Alerts
           </h3>
@@ -353,7 +353,7 @@ export default function FloodPage() {
         {/* ROW 4: RECOMMENDATIONS */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Recommendations */}
-          <div className="glass-panel p-6 rounded-lg border-t-4 border-cyan-200">
+          <div className="slate-card glass-panel p-6 rounded-lg border-t-4 border-primary">
             <h3 className="font-bold text-lg mb-4 text-primary flex items-center gap-2 uppercase tracking-widest text-xs">
               <Info size={16} /> Recommendations
             </h3>
@@ -361,7 +361,7 @@ export default function FloodPage() {
               <ul className="space-y-3">
                 {data.recommendations.map((rec, i) => (
                   <li key={i} className="flex gap-3 text-sm text-slate-600">
-                    <span className="text-cyan-500 flex-shrink-0 mt-0.5">&bull;</span>
+                    <span className="text-secondary flex-shrink-0 mt-0.5">&bull;</span>
                     <span>{rec}</span>
                   </li>
                 ))}
@@ -375,7 +375,7 @@ export default function FloodPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 opacity-90">
           
           {/* Past Flood Events */}
-          <div className="glass-panel p-6 rounded-lg lg:col-span-2">
+          <div className="slate-card glass-panel p-6 rounded-lg lg:col-span-2">
             <div className="mb-6">
               <h3 className="font-bold text-lg text-slate-500 flex items-center gap-2 uppercase tracking-widest text-xs">
                 <History size={16} /> Past Flood Events

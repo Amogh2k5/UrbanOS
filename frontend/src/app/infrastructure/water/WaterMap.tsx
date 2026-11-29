@@ -2,6 +2,7 @@
 
 import Map, { Marker, NavigationControl } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
+import '@/components/map/maplibreWorker';
 import type { StyleSpecification } from "maplibre-gl";
 import type { WaterDrainSensorStatus } from "@/services/api";
 import { CONDITION_COLOR } from "./waterConstants";

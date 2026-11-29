@@ -1,0 +1,10 @@
+# Everything needed to run the backend test suite.
+#     pip install -r requirements/dev.txt
+#     python -m pytest
+#
+# The PyTorch benchmark scripts under ml/ are offline experiments. torch is
+# deliberately not listed: the backend and the tests do not need it.
+-r backend.txt
+
+pytest>=9.0,<10.0
+pytest-asyncio>=1.3,<2.0

@@ -496,12 +496,13 @@ async def _fetch_traffic_overview(app_state) -> Dict[str, Any]:
     """
     try:
         from backend.app.mobility.traffic.api import TrafficSpeedBandsV2ApiClient
+        from backend.app.mobility.traffic.predictor import MAX_PLAUSIBLE_KMH
 
         snapshot = await asyncio.to_thread(TrafficSpeedBandsV2ApiClient().fetch)
         valid_speeds = []
         for segment in snapshot.segments:
             speed = segment.speed_midpoint
-            if (speed is not None and math.isfinite(speed) and speed >= 0
+            if (speed is not None and math.isfinite(speed) and 0 <= speed <= MAX_PLAUSIBLE_KMH
                     and segment.minimum_speed is not None
                     and segment.maximum_speed is not None
                     and segment.minimum_speed <= segment.maximum_speed):
@@ -1200,7 +1201,7 @@ def _card_data_state(status: DomainStatus, metrics: List[ModuleMetric]) -> str:
     has_values = any(metric.value is not None for metric in metrics)
     # A Water report can retain historical metrics while live drain risk is
     # unassessed. Keep the risk unavailable and show the data as partial.
-    if has_values and str(status.overall_status or "").upper() == "UNAVAILABLE":
+    if has_values and str(status.overall_status or "").upper() in {"UNAVAILABLE", "UNKNOWN"}:
         return "partial"
     if source_status == "partial" or key_metrics.get("partial") is True \
             or (has_values and (not status.available or status.warnings)):
@@ -1222,6 +1223,12 @@ async def get_overview_city(request: Request) -> CityOverviewResponse:
     and is only read here for its grounded city-level narrative/incidents.
     """
     app_state = request.app.state
+
+    # The Air Quality card reads the shared snapshot; renew it if it is old.
+    refresh_pm25 = getattr(getattr(app_state, "pm25_live_service", None),
+                           "refresh_if_stale", None)
+    if callable(refresh_pm25):
+        await asyncio.to_thread(refresh_pm25)
 
     fetchers = _module_fetcher_map()
     semaphore = asyncio.Semaphore(_OVERVIEW_DOMAIN_CONCURRENCY)

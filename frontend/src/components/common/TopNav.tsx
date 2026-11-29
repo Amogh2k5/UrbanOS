@@ -98,7 +98,7 @@ export default function TopNav() {
         </Link>
 
         {/* Center division tabs */}
-        <nav aria-label="Divisions" className="order-3 flex w-full min-w-0 gap-5 overflow-x-auto whitespace-nowrap text-sm font-semibold tracking-wider lg:order-2 lg:ml-10 lg:mr-auto lg:w-auto lg:overflow-visible">
+        <nav aria-label="Divisions" className="order-3 flex w-full min-w-0 flex-wrap gap-x-5 gap-y-2 whitespace-nowrap text-sm font-semibold tracking-wider lg:order-2 lg:ml-10 lg:mr-auto lg:w-auto">
           {divisions.map((d) => (
             <Link
               key={d.key}

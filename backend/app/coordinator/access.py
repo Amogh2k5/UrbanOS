@@ -23,10 +23,8 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 import threading
 import time
-from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 log = logging.getLogger(__name__)
@@ -66,16 +64,8 @@ def _run_coordinator() -> Any:
     Isolated so tests can substitute it without patching the lazily-imported
     symbol inside :func:`city_report_cached`.
     """
-    _ensure_repo_root_on_path()
-    from coordinator.city_agent import run_city_coordinator
+    from backend.app.coordinator.city_agent import run_city_coordinator
     return run_city_coordinator()
-
-
-def _ensure_repo_root_on_path() -> None:
-    """Make the top-level ``coordinator`` alias package importable."""
-    root = str(Path(__file__).resolve().parents[3])
-    if root not in sys.path:
-        sys.path.insert(0, root)
 
 
 def _fresh_cache_hit() -> Optional[Tuple[Any, Dict[str, Any]]]:

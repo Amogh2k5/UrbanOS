@@ -40,7 +40,7 @@ export default function WeatherPage() {
     <div className="h-full bg-[var(--color-background)] text-[var(--color-foreground)] p-4 md:p-6 lg:p-8 flex flex-col font-sans">
       
       <div className="flex flex-col flex-grow min-h-0 overflow-y-auto custom-scrollbar">
-        <h2 className="text-2xl font-heading text-[var(--color-primary)] mb-6 flex items-center gap-3">
+        <h2 className="text-2xl font-heading text-slate-900 mb-6 flex items-center gap-3">
           <CloudRain size={24} />
           Weather Intelligence
         </h2>
@@ -54,7 +54,7 @@ export default function WeatherPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* 24-Hour Outlook */}
-              <div className="lg:col-span-2 glass-panel p-6 rounded-lg flex flex-col justify-between">
+              <div className="lime-accent slate-card lg:col-span-2 glass-panel p-6 rounded-lg flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-6">
                     <h3 className="font-bold text-lg flex items-center space-x-2 text-primary uppercase tracking-widest text-xs">
@@ -75,7 +75,7 @@ export default function WeatherPage() {
                       
                       <div className="grid grid-cols-2 gap-4 w-full">
                         <div className={`${domainCardClass("weather", "p-4 rounded-lg flex flex-col h-full")}`}>
-                          <div className="text-white/90 text-xs uppercase tracking-wider mb-2 flex items-start justify-between">
+                          <div className="text-white/90 text-xs uppercase tracking-wider mb-2 flex flex-wrap items-start justify-between gap-1">
                             <span className="flex items-center gap-2 mt-0.5"><ThermometerSun size={14}/> Current Temperature</span>
                             {data.current_temperature?.available && (
                               <div className="text-[8px] px-1.5 py-0.5 bg-green-50 text-green-800 border border-green-200 rounded tracking-widest uppercase text-right leading-tight">
@@ -126,7 +126,7 @@ export default function WeatherPage() {
                           </div>
                           <div className="flex flex-col items-center justify-center bg-white/50 w-12 h-12 rounded-full border border-white/20">
                             <Compass size={18} className="text-primary mb-1" />
-                            <span className="text-[10px] font-bold text-teal-900">{data.general.wind_direction}</span>
+                            <span className="text-[10px] font-bold text-slate-900">{data.general.wind_direction}</span>
                           </div>
                         </div>
                       </div>
@@ -138,7 +138,7 @@ export default function WeatherPage() {
               </div>
 
               {/* Alerts Section */}
-              <div className="glass-panel p-6 rounded-lg border-t-4 border-slate-200 flex flex-col">
+              <div className="slate-card glass-panel p-6 rounded-lg border-t-4 border-slate-200 flex flex-col">
                 <h3 className="font-bold text-lg mb-4 flex items-center space-x-2 text-slate-500 uppercase tracking-widest text-xs">
                   <AlertTriangle size={18} />
                   <span>Active Weather Alerts</span>
@@ -155,9 +155,9 @@ export default function WeatherPage() {
             </div>
 
             {/* 24-HOUR FORECAST Section */}
-            <div className="glass-panel p-6 rounded-lg border-t-4 border-amber-500 bg-amber-50">
+            <div className="slate-card glass-panel p-6 rounded-lg border-t-4 border-amber-500">
               <div className="flex justify-between items-start mb-6">
-                <h3 className="font-bold text-lg flex items-center space-x-2 text-amber-700 uppercase tracking-widest text-xs">
+                <h3 className="font-bold text-lg flex items-center space-x-2 text-slate-900 uppercase tracking-widest text-xs">
                   <Calendar size={18} />
                   <span>24-HOUR FORECAST</span>
                 </h3>
@@ -221,7 +221,7 @@ export default function WeatherPage() {
                   </div>
 
                   {/* Wind Direction */}
-                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-col items-center justify-center">
+                  <div className="slate-card p-4 bg-slate-50 rounded-lg border border-slate-200 flex flex-col items-center justify-center">
                     <div className="flex items-center gap-2 text-slate-700 text-xs uppercase tracking-wider mb-3">
                       <Compass size={14} />
                       <span>Wind Direction</span>
@@ -353,7 +353,7 @@ export default function WeatherPage() {
                       <div 
                         key={region} 
                         onClick={() => setSelectedRegion(region)}
-                        className="bg-slate-50 border border-slate-200 rounded-lg p-5 flex flex-col items-center justify-center text-center hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer relative"
+                        className="slate-card bg-slate-50 border border-slate-200 rounded-lg p-5 flex flex-col items-center justify-center text-center hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer relative"
                       >
                         {info.current_temperature?.value_c !== undefined && (
                           <span className="absolute top-2 right-2 text-[6px] px-1 py-0.5 bg-green-50 text-green-800 border border-green-200 rounded tracking-widest uppercase">LIVE</span>

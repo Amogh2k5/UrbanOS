@@ -1,0 +1,17 @@
+# UrbanOS backend runtime dependencies. Tested on Python 3.11.9 (Windows).
+#     pip install -r requirements/backend.txt
+#
+# Includes the ML libraries: the backend imports from ml/ and loads trained
+# models at runtime.
+-r phase1_pm25.txt
+
+fastapi>=0.141,<1.0
+uvicorn>=0.52,<1.0
+pydantic>=2.13,<3.0
+httpx>=0.28,<1.0
+requests>=2.34,<3.0
+python-dotenv>=1.2,<2.0
+langgraph>=1.2,<2.0
+pytz>=2026.1
+tzdata  # zoneinfo has no system timezone database on Windows
+scipy>=1.17,<2.0  # imported under ml/

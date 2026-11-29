@@ -26,7 +26,7 @@ function FindingRow({ finding }: { finding: Finding }) {
     <li
       data-testid="kpi-insight-finding"
       data-kind={finding.data_kind}
-      className="border border-slate-200 rounded-lg p-3 bg-slate-50"
+      className="slate-card border border-slate-200 rounded-lg p-3 bg-slate-50"
     >
       <div className="flex items-start justify-between gap-3 mb-1.5">
         <h4 className="text-sm font-semibold text-slate-800">{finding.title}</h4>

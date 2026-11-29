@@ -242,18 +242,34 @@ class TestWaterUnknownIsNotNormal:
 
 # =============================================================== 6. flood
 class TestFloodFixtureIsNotPublishedAsLive:
-    def test_the_alert_source_refuses_the_fixture(self):
+    @pytest.fixture
+    def pub_outage(self):
+        """Simulate an unreachable PUB endpoint, whatever the real one is doing."""
+        import httpx
+        from backend.app.environment.flood import api as flood_api
+
+        flood_api._FLOOD_ALERT_CACHE.clear()
+        with patch.object(flood_api.httpx.Client, "get",
+                          side_effect=httpx.ConnectError("simulated outage")) as get:
+            yield get
+        # The cache also stores errors; do not leak this one to other tests.
+        flood_api._FLOOD_ALERT_CACHE.clear()
+
+    def test_the_alert_source_refuses_the_fixture(self, pub_outage):
+        import httpx
         from backend.app.environment.flood.api import FloodAlertsApiClient
 
         client = FloodAlertsApiClient(offline=False, allow_fallback_fixture=False)
         assert client.allow_fallback_fixture is False
-        with pytest.raises(ValueError):
+        with pytest.raises(httpx.ConnectError):
             client.fetch()
+        pub_outage.assert_called_once()
 
-    def test_no_fixture_alert_reaches_the_overview(self):
+    def test_no_fixture_alert_reaches_the_overview(self, pub_outage):
         batch = _run(api._fetch_flood_alerts({}))
         assert list(batch) == []
         assert batch.source_ok is False
+        pub_outage.assert_called_once()
 
     def test_real_flood_alerts_are_still_published(self):
         from backend.app.environment.flood.api import FloodAlert, FloodAlertsSnapshot
