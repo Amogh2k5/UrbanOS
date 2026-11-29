@@ -80,13 +80,10 @@ function generateDomainNarrative(domain: string, status: DomainStatus): string {
   }
 
   const risk = (status.overall_risk ?? status.risk_level ?? "").toUpperCase();
-  const statusText = (status.overall_status ?? "").toUpperCase();
   const domainName = DOMAIN_NAMES[domain] || domain;
 
   // Check for findings with evidence
-  const findings = status.findings ?? [];
   const substantive = substantiveFindings(status.findings);
-  const hasEvidence = substantive.length > 0;
 
   // Build narrative based on risk level and available information
   let narrative = "";

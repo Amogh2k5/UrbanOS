@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Home, Building2, TrendingUp, Database, AlertCircle, Zap, ArrowRight } from "lucide-react";
+import { RefreshCw, Home, Building2, TrendingUp, Database, AlertCircle } from "lucide-react";
 import { fetchHousingReport, fetchHousingForecast, type HousingSource, type HousingForecast, type HousingForecastPoint } from "@/services/api";
 
 type TownPrice = { town: string; [key: string]: string | number | null };
@@ -47,7 +47,7 @@ export default function HousingPage() {
     catch (e) { console.error("Failed to load forecast:", e); setForecast(null); }
     finally { setForecastLoading(false); }
   }, []);
-  useEffect(() => { void load(); void loadForecast(); }, [load, loadForecast]);
+  useEffect(() => { queueMicrotask(() => { void load(); void loadForecast(); }); }, [load, loadForecast]);
   const towns = useMemo(() => (report?.town_prices || []).filter((r) => String(r.town).toLowerCase().includes(townSearch.toLowerCase())), [report, townSearch]);
   const trend = report?.resale_trend || [];
   const maxTrend = Math.max(1, ...trend.map((r) => r.mean_of_town_flat_medians || 0));

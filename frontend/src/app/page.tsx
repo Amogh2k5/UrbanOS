@@ -19,12 +19,11 @@ import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   fetchCityReport,
   fetchOverviewCity,
-  fetchOverviewModule,
   fetchCityNarrative,
   fetchChat,
   ApiError,
 } from "@/services/api";
-import type { OverviewCityResponse, ModuleDetailResponse } from "@/services/api";
+import type { OverviewCityResponse } from "@/services/api";
 import type { CitySituationReport, DomainStatus } from "@/types/intelligence";
 import { useAppStore } from "@/store";
 import Alerts from "@/components/city/Alerts";
@@ -32,8 +31,8 @@ import CitySituationPanel from "@/components/city/CitySituationPanel";
 // import RiskSignals from "@/components/city/RiskSignals";  // Removed per requirement 3
 import DomainKpiGrid from "@/components/city/DomainKpiGrid";
 import KpiInsightPanel from "@/components/city/KpiInsightPanel";
-import { formatTimestamp, substantiveFindings } from "@/components/city/presentation";
-import { Send, X, MessageSquare, TriangleAlert, AlertTriangle } from "lucide-react";
+import { substantiveFindings } from "@/components/city/presentation";
+import { Send, X, MessageSquare } from "lucide-react";
 import AssistantAnswer from "@/components/city/AssistantAnswer";
 
 /** Starter questions shown in the empty chat. */
@@ -51,15 +50,11 @@ export default function OverviewPage() {
   const [overviewLoading, setOverviewLoading] = useState(true);
 
   const [report, setCityReport] = useState<CitySituationReport | null>(null);
-  const [reportError, setReportError] = useState<string | null>(null);
+  const [, setReportError] = useState<string | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
 
   const [insightDomain, setInsightDomain] = useState<string | null>(null);
 
-  const [selectedModule, setSelectedModule] = useState<string | null>(null);
-  const [moduleDetail, setModuleDetail] = useState<ModuleDetailResponse | null>(null);
-  const [moduleError, setModuleError] = useState<string | null>(null);
-  const [moduleLoading, setModuleLoading] = useState(false);
 
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<
@@ -158,20 +153,6 @@ export default function OverviewPage() {
     }
   }, [setReport, load]);
 
-  const loadModuleDetail = useCallback(async (moduleId: string) => {
-    setSelectedModule(moduleId);
-    setModuleLoading(true);
-    setModuleError(null);
-    try {
-      setModuleDetail(await fetchOverviewModule(moduleId));
-    } catch (e) {
-      setModuleDetail(null);
-      setModuleError(e instanceof Error ? e.message : "Unknown error");
-    } finally {
-      setModuleLoading(false);
-    }
-  }, []);
-
   // -------------------------------------------------------------- derived data
   const domainStatus = useMemo(
     () => (overview?.domain_status ?? {}) as Record<string, DomainStatus>,
@@ -201,7 +182,7 @@ export default function OverviewPage() {
     setChatMessages((prev) => [...prev, { role: "user", text: message }]);
 
     try {
-      const res = await fetchChat(message, selectedModule ?? undefined, history);
+      const res = await fetchChat(message, undefined, history);
       setChatMessages((prev) => [...prev, { role: "assistant", text: res.response }]);
     } catch (e) {
       const detail = e instanceof Error ? e.message : "Unknown error";
@@ -251,50 +232,6 @@ export default function OverviewPage() {
           domainsWithFindings={domainsWithFindings}
           onOpenInsight={(id) => setInsightDomain(id)}
         />
-
-        {/* Module detail (existing behaviour, preserved) */}
-        {selectedModule && (
-          <section
-            data-testid="module-detail"
-            className="card-panel p-6"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-heading font-bold text-sm text-slate-800">
-                {moduleDetail?.module_name ?? selectedModule} Detail
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedModule(null)}
-                className="text-slate-500 hover:text-slate-800"
-                aria-label="Close module detail"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {moduleLoading && (
-              <p data-testid="module-detail-loading" className="text-sm text-slate-500 animate-pulse">
-                Loading module detail...
-              </p>
-            )}
-            {moduleError && (
-              <p data-testid="module-detail-error" className="text-sm text-rose-800 flex items-center gap-2">
-                <TriangleAlert size={14} /> {moduleError}
-              </p>
-            )}
-            {moduleDetail && !moduleLoading && (
-              <div className="space-y-2 text-sm text-slate-700">
-                <p data-testid="module-detail-summary">{moduleDetail.summary}</p>
-                <p className="text-xs text-slate-500 font-mono">
-                  status: {moduleDetail.status}
-                  {moduleDetail.updated_at
-                    ? ` · updated ${formatTimestamp(moduleDetail.updated_at)}`
-                    : ""}
-                </p>
-              </div>
-            )}
-          </section>
-        )}
 
         <div className="h-24" />
       </div>

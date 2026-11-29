@@ -291,7 +291,7 @@ describe("domain summary cache and preload", () => {
   });
 
   it("reuses a cached summary and coalesces overlapping requests", async () => {
-    let release!: (value: any) => void;
+    let release!: (value: unknown) => void;
     const response = new Promise((resolve) => { release = resolve; });
     const spy = vi.fn(() => response);
     globalThis.fetch = spy as unknown as typeof fetch;

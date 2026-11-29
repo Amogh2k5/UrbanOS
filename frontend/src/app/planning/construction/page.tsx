@@ -1,35 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { domainCardClass } from "@/components/city/presentation";
 import {
-  Building2,
   RefreshCw,
   AlertCircle,
-  Database,
   HardHat,
-  Award,
-  MapPin,
-  TrendingUp,
   Search,
-  Filter,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import {
   fetchConstructionReport,
   fetchConstructionGreenmark,
-  fetchConstructionPipeline,
-  fetchConstructionMap,
-  fetchConstructionSources,
   type ConstructionReport,
   type GreenMarkBuilding,
-  type PipelineRecord,
 } from "@/services/api";
-
-const money = (value: unknown) => typeof value === "number" && Number.isFinite(value)
-  ? new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", maximumFractionDigits: 0 }).format(value)
-  : "Unavailable";
 
 const integer = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("en-SG").format(value) : "Unavailable";
 
@@ -45,19 +31,6 @@ const PIPELINE_STAGES = [
   { key: "building_commencement", label: "Commencement", color: "bg-primary-dim" },
   { key: "building_completion", label: "Completion", color: "bg-primary" },
 ];
-
-function Metric({ icon, label, value, note }: { icon: React.ReactNode; label: string; value: string; note: string }) {
-  return (
-    <div className={kpiCard}>
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm text-white/90">{label}</span>
-        <span className="text-white">{icon}</span>
-      </div>
-      <p className="text-2xl font-bold tracking-tight text-white">{value}</p>
-      <p className="mt-2 text-xs text-white/90">{note}</p>
-    </div>
-  );
-}
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{children}</div>;
@@ -88,10 +61,10 @@ export default function ConstructionPage() {
       setReport(data);
       // Populate filter options
       if (data.greenmark_by_rating) {
-        setGmRatings(data.greenmark_by_rating.map((r: any) => r.rating).filter(Boolean));
+        setGmRatings(data.greenmark_by_rating.map((r) => String(r.rating ?? "")).filter(Boolean));
       }
       if (data.greenmark_by_type) {
-        setGmTypes(data.greenmark_by_type.map((r: any) => r.project_type).filter(Boolean));
+        setGmTypes(data.greenmark_by_type.map((r) => String(r.project_type ?? "")).filter(Boolean));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to load construction data.");
@@ -121,17 +94,15 @@ export default function ConstructionPage() {
     }
   }, [gmFilters, gmPage, gmPageSize]);
 
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadGreenmark(); }, [loadGreenmark]);
+  useEffect(() => { queueMicrotask(() => void load()); }, [load]);
+  useEffect(() => { queueMicrotask(() => void loadGreenmark()); }, [loadGreenmark]);
 
   const pipeline = report?.pipeline_trend || [];
   const gmSummary = report?.greenmark_summary || {};
-  const kpis = report?.kpis || {};
 
   const latestPipeline = pipeline.length > 0 ? pipeline[pipeline.length - 1] : null;
   const latestYear = (latestPipeline?.year as number) ?? null;
   const latestApproval = (latestPipeline?.building_plan_approval as number) ?? null;
-  const latestCommencement = (latestPipeline?.building_commencement as number) ?? null;
   const latestCompletion = (latestPipeline?.building_completion as number) ?? null;
   const mapFeatureCount = (report?.map_data?.feature_count as number) ?? 0;
 
@@ -277,9 +248,9 @@ export default function ConstructionPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pipeline.map((row: any) => (
-                      <tr key={row.year} className="border-t border-slate-100">
-                        <td className="p-3 font-medium">{row.year}</td>
+                    {pipeline.map((row) => (
+                      <tr key={String(row.year)} className="border-t border-slate-100">
+                        <td className="p-3 font-medium">{String(row.year)}</td>
                         <td className="p-3 text-right tabular-nums">{integer(row.provisional_permission)}</td>
                         <td className="p-3 text-right tabular-nums">{integer(row.written_permission)}</td>
                         <td className="p-3 text-right tabular-nums">{integer(row.building_plan_approval)}</td>
@@ -308,16 +279,16 @@ export default function ConstructionPage() {
                     </span>
                   ))}
                 </div>
-                {pipeline.map((row: any) => {
+                {pipeline.map((row) => {
                   // One scale for every bar, so none can run past its column.
                   const largest = Math.max(1, ...pipeline.flatMap((r: Record<string, unknown>) => PIPELINE_STAGES.map((stage) => Number(r[stage.key]) || 0)));
                   return (
-                    <div key={row.year} className="grid grid-cols-[48px_repeat(5,minmax(0,1fr))] items-start gap-2 text-xs">
-                      <span className="text-slate-600">{row.year}</span>
+                    <div key={String(row.year)} className="grid grid-cols-[48px_repeat(5,minmax(0,1fr))] items-start gap-2 text-xs">
+                      <span className="text-slate-600">{String(row.year)}</span>
                       {PIPELINE_STAGES.map((stage) => (
                         <div key={stage.key} className="min-w-0" title={`${stage.label}: ${integer(row[stage.key])}`}>
                           <div className="h-3 overflow-hidden rounded bg-slate-200">
-                            <div className={`h-full rounded ${stage.color}`} style={{ width: `${row[stage.key] ? Math.max(2, (row[stage.key] / largest) * 100) : 0}%` }} />
+                            <div className={`h-full rounded ${stage.color}`} style={{ width: `${row[stage.key] ? Math.max(2, (Number(row[stage.key]) / largest) * 100) : 0}%` }} />
                           </div>
                           <span className="block text-[10px] text-slate-700">{integer(row[stage.key])}</span>
                         </div>
@@ -462,7 +433,7 @@ export default function ConstructionPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {report.sources.map((s, i) => (
+                  {report.sources.map((s) => (
                     <tr key={s.key} className="border-t border-slate-100">
                       <td className="p-3 font-medium">{s.name}</td>
                       <td className="p-3">{s.agency}</td>

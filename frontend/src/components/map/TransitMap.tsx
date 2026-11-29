@@ -335,6 +335,8 @@ function RailMap({ alerts }: { alerts: TrainAlert[] }) {
 
       <div className="relative bg-[#f4f7f8] p-3 sm:p-5">
         <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {/* A remote SVG map: next/image would need SVG and remote-host settings. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={SYSTEM_MAP_URL}
             alt="Singapore MRT and LRT system map"
