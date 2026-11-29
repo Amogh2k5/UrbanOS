@@ -430,11 +430,11 @@ class TestChatSingleDomainGrounding:
         assert "timed out" not in resp.response.lower()
 
     @pytest.mark.asyncio
-    async def test_ambiguous_question_with_cold_cache_answers_honestly(self):
+    async def test_unrelated_question_with_cold_cache_answers_honestly(self):
         from backend.app.overview.api import ChatRequest, chat
 
         forbidden_fetch = AsyncMock(
-            side_effect=AssertionError("no domain fetch for an ambiguous question"))
+            side_effect=AssertionError("no domain fetch for an unrelated question"))
         forbidden_run = MagicMock(side_effect=AssertionError("coordinator started"))
 
         with patch.object(overview_api, "peek_city_report_cached", return_value=None), \
@@ -444,7 +444,7 @@ class TestChatSingleDomainGrounding:
                           return_value={name: forbidden_fetch for name in overview_api._CHAT_MODULE_IDS}):
             resp = await chat(
                 _request(),
-                ChatRequest(message="what is the overall situation"),
+                ChatRequest(message="who won the cricket match"),
             )
 
         forbidden_fetch.assert_not_called()

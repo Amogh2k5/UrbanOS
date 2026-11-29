@@ -34,6 +34,14 @@ import DomainKpiGrid from "@/components/city/DomainKpiGrid";
 import KpiInsightPanel from "@/components/city/KpiInsightPanel";
 import { formatTimestamp, substantiveFindings } from "@/components/city/presentation";
 import { Send, X, MessageSquare, TriangleAlert, AlertTriangle } from "lucide-react";
+import AssistantAnswer from "@/components/city/AssistantAnswer";
+
+/** Starter questions shown in the empty chat. */
+const CHAT_SUGGESTIONS = [
+  "What is happening in the city right now?",
+  "What is the air quality right now?",
+  "How are HDB resale prices?",
+];
 
 export default function OverviewPage() {
   const setReport = useAppStore((s) => s.setReport);
@@ -180,9 +188,9 @@ export default function OverviewPage() {
 
   const activeInsight = insightDomain ? domainStatus[insightDomain] : null;
 
-  const submitChat = async () => {
-    const message = chatInput.trim();
-    if (!message) return;
+  const submitChat = async (suggestion?: string) => {
+    const message = (suggestion ?? chatInput).trim();
+    if (!message || chatLoading) return;
     setChatInput("");
     setChatLoading(true);
     setChatError(null);
@@ -314,63 +322,80 @@ export default function OverviewPage() {
       {chatOpen && (
         <div
           data-testid="copilot-panel"
-          className="fixed bottom-24 right-6 w-[350px] h-[460px] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col z-[90] overflow-hidden"
+          className="fixed bottom-24 right-6 w-[420px] max-w-[calc(100vw-3rem)] h-[580px] max-h-[calc(100vh-8rem)] bg-card border border-[#3d485b] rounded-2xl shadow-2xl flex flex-col z-[90] overflow-hidden"
         >
-          <div className="flex items-center justify-between px-5 h-12 border-b border-slate-200 shrink-0">
-            <span className="font-bold text-slate-800 text-sm flex items-center">
-              <MessageSquare size={15} className="mr-2 text-slate-700" /> Assistant
+          <div className="flex items-center justify-between px-4 h-14 bg-obsidian border-b-2 border-primary shrink-0">
+            <span className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-obsidian">
+                <MessageSquare size={16} />
+              </span>
+              <span className="flex flex-col leading-tight">
+                <span className="font-bold text-white text-sm">Assistant</span>
+                <span className="text-[10px] text-white/70">UrbanOS city data</span>
+              </span>
             </span>
             <button
               type="button"
               onClick={() => setChatOpen(false)}
-              className="text-slate-500 hover:text-slate-800"
+              className="text-white/70 hover:text-[#c6e75a]"
               aria-label="Close assistant"
             >
               <X size={16} />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
             {chatMessages.length === 0 && (
-              <div data-testid="copilot-intro" className="space-y-2">
-                <p className="text-xs text-slate-500">
-                  Ask about the current city status, a domain, or an active
-                  risk signal.
+              <div data-testid="copilot-intro" className="space-y-3">
+                <p className="text-sm font-semibold text-white">
+                  Ask about traffic, weather, flooding, air quality, HDB prices
+                  and other UrbanOS data.
                 </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Answers come only from the deterministic City Coordinator
-                  report. If the report does not contain the answer, the
-                  assistant will say so rather than guess. Scenario simulation
-                  and operational actions are not supported.
+                <p className="text-xs text-white/70 leading-relaxed">
+                  Answers use the city data UrbanOS can retrieve, which may be
+                  incomplete or not current. What-if simulation and operational
+                  actions are not supported.
                 </p>
+                <div className="flex flex-col gap-2 pt-1">
+                  {CHAT_SUGGESTIONS.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => void submitChat(suggestion)}
+                      className="text-left text-xs text-white rounded-lg border border-white/20 bg-white/10 px-3 py-2 hover:border-primary hover:text-[#c6e75a] transition-colors"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {chatMessages.map((m, i) => (
               <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[85%] text-xs rounded-2xl px-3 py-2 leading-relaxed ${
+                  className={`text-xs rounded-2xl px-3 py-2 leading-relaxed ${
                     m.role === "user"
-                      ? "bg-primary text-obsidian rounded-tr-sm"
-                      : "bg-white border border-slate-200 text-slate-600 rounded-tl-sm"
+                      ? "max-w-[85%] bg-primary text-obsidian rounded-tr-sm"
+                      : "max-w-[95%] bg-white/10 text-white border-l-2 border-primary rounded-tl-sm py-2.5"
                   }`}
                 >
-                  {m.text}
+                  {m.role === "user" ? m.text : <AssistantAnswer text={m.text} />}
                 </div>
               </div>
             ))}
             {chatLoading && (
-              <p data-testid="copilot-loading" className="text-xs text-slate-500 animate-pulse">
+              <p data-testid="copilot-loading" className="text-xs text-[#c6e75a] animate-pulse">
                 Checking validated city intelligence...
               </p>
             )}
             {chatError && (
-              <p data-testid="copilot-error" className="text-xs text-rose-800">
+              <p data-testid="copilot-error" className="text-xs text-rose-300 /* on solid card */">
                 {chatError}
               </p>
             )}
           </div>
 
-          <div className="p-3 border-t border-slate-200 flex gap-2 shrink-0">
+          <div className="p-3 bg-obsidian flex gap-2 shrink-0">
             <input
               type="text"
               value={chatInput}
@@ -380,14 +405,14 @@ export default function OverviewPage() {
               }}
               placeholder="Ask about UrbanOS data"
               data-testid="copilot-input"
-              className="flex-1 bg-white border border-slate-300 text-slate-800 text-xs rounded-lg px-3 py-2 focus:outline-none"
+              className="flex-1 bg-white/10 border border-white/20 text-white placeholder:text-white/50 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
             />
             <button
               type="button"
               onClick={() => void submitChat()}
               disabled={chatLoading || !chatInput.trim()}
               data-testid="copilot-send"
-              className="px-3 bg-primary text-obsidian rounded-lg disabled:bg-slate-200 disabled:text-slate-500"
+              className="px-3 bg-primary text-obsidian rounded-lg disabled:bg-white/10 disabled:text-white/40"
               aria-label="Send"
             >
               <Send size={14} />

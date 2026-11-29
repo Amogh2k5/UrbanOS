@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 
 from backend.app.ai.copilot import (
     MAX_HISTORY_CHARS, MAX_HISTORY_TURNS, MAX_QUESTION_CHARS,
-    build_copilot_context, detect_domains, grounded_fallback,
+    LIVE_OVERVIEW_DOMAINS, build_copilot_context, detect_domains,
+    grounded_fallback, is_overview_question,
 )
 from backend.app.ai.narrative import (
     build_narrative_input, deterministic_summary,
@@ -458,9 +459,14 @@ def _generate_deterministic_module_brief(module_id: str, module_data: Dict[str, 
         if values:
             parts.append(f"Current avg PM2.5: {sum(values) / len(values):.1f} µg/m³.")
     elif module_id == "weather":
-        temp = (module_data.get("general") or {}).get("temperature_c")
-        if temp is not None:
-            parts.append(f"Current temp: {temp}°C.")
+        # general.temperature_c is the middle of the forecast range, so it is
+        # only called current when a measured value is missing and says so.
+        measured = (module_data.get("current_temperature") or {}).get("value_c")
+        forecast = (module_data.get("general") or {}).get("temperature_c")
+        if measured is not None:
+            parts.append(f"Current temp: {measured}°C.")
+        elif forecast is not None:
+            parts.append(f"Forecast temp: {forecast}°C.")
     elif module_id == "flood":
         risk = module_data.get("risk_level")
         if risk:
@@ -1501,10 +1507,13 @@ async def get_overview_module(
     )
 
 
-#: Seconds the chat route will wait for one domain's summary fetch while
-#: grounding a single-domain question. Small enough that a degraded upstream
-#: cannot push the total (fetch + LLM) past the frontend's 30s abort.
-_CHAT_DOMAIN_FETCH_BUDGET_S = 8.0
+#: Seconds the chat route will wait for domain summaries (fetched together).
+#: With the 15s LLM budget this stays under the frontend's 30s abort. A slower
+#: fetch keeps running and fills the cache for the next question.
+_CHAT_DOMAIN_FETCH_BUDGET_S = 12.0
+#: Most domains one question may fetch, and what "how is the city" reads.
+_CHAT_MAX_FETCH_DOMAINS = 5
+_CHAT_STILL_LOADING = "still loading"
 
 # Overview once again loads the module summaries on demand, as the pushed
 # implementation did. Keep that work bounded: the old route launched ten
@@ -1529,30 +1538,19 @@ def _module_fetcher_map() -> Dict[str, Any]:
     return {name: globals()[f"_fetch_{name}_overview"] for name in _CHAT_MODULE_IDS}
 
 
-async def _single_domain_report_for_question(
-    question: str,
-    module_id: Optional[str],
-    app_state: Any,
-) -> Optional[Any]:
-    """Build a one-domain coordinator-shaped report for a chat question.
+def _question_domains(question: str, module_id: Optional[str]) -> List[str]:
+    """Which domain summaries a question needs. Empty means do not guess."""
+    domains = detect_domains(question)
+    if module_id in _CHAT_MODULE_IDS:
+        domains = [module_id] + [d for d in domains if d != module_id]
+    elif not domains and is_overview_question(question):
+        domains = [d for d in LIVE_OVERVIEW_DOMAINS if d in _CHAT_MODULE_IDS]
+    return domains[:_CHAT_MAX_FETCH_DOMAINS]
 
-    Only ever called when no cached coordinator report exists. Never runs the
-    City Coordinator: a question that names exactly one domain (or arrives
-    from that module's page) is answered from that domain's own bounded
-    summary - the same fetcher the module-detail endpoint uses. An ambiguous
-    or unmatched question returns None and the caller answers honestly that no
-    verified intelligence is available.
-    """
+
+async def _chat_domain_status(domain: str, app_state: Any) -> DomainStatus:
+    """One domain's own bounded summary, from the module-detail fetcher."""
     fetchers = _module_fetcher_map()
-    domain: Optional[str] = None
-    if module_id in fetchers:
-        domain = module_id
-    else:
-        detected = detect_domains(question)
-        domain = detected[0] if len(detected) == 1 else None
-    if domain is None:
-        return None
-
     try:
         data = await asyncio.wait_for(
             _OVERVIEW_SUMMARY_CACHE.get(
@@ -1562,25 +1560,92 @@ async def _single_domain_report_for_question(
     except asyncio.TimeoutError:
         log.warning("Copilot: %s summary fetch exceeded the %.1fs budget.",
                     domain, _CHAT_DOMAIN_FETCH_BUDGET_S)
-        data = {"error": "summary fetch timed out"}
+        data = {"error": _CHAT_STILL_LOADING}
     except Exception as e:
         log.warning("Copilot: %s summary fetch failed: %s", domain, e)
         data = {"error": str(e)}
+    return normalize_domain_report(domain, data)
+
+
+async def _topic_report_for_question(
+    question: str,
+    module_id: Optional[str],
+    app_state: Any,
+) -> Optional[Any]:
+    """Build a coordinator-shaped report from the summaries a question needs.
+
+    Only used when no cached coordinator report exists. Never runs the City
+    Coordinator, so it states no city status and no cross-domain effect. A
+    question that matches no topic returns None and is answered honestly.
+    """
+    domains = _question_domains(question, module_id)
+    if not domains:
+        return None
+    statuses = await asyncio.gather(
+        *(_chat_domain_status(d, app_state) for d in domains))
 
     from backend.app.intelligence.contracts import CitySituationReport
 
-    status = normalize_domain_report(domain, data)
+    scope = "Single-domain answer" if len(domains) == 1 else "Topic-summary answer"
     return CitySituationReport(
         generated_at=datetime.now(SG_OFFSET).isoformat(),
         overall_city_status="UNKNOWN",
         overall_risk_level="UNKNOWN",
         confidence="low",
-        domain_status={domain: status},
+        domain_status=dict(zip(domains, statuses)),
         limitations=[
-            "Single-domain answer: the full City Coordinator assessment has not "
-            "run, so cross-domain effects are outside this answer's scope.",
+            f"{scope}: the full City Coordinator assessment has not run, so "
+            "links between topics are not assessed.",
         ],
     )
+
+
+async def _fill_missing_domains(
+    report: Any, question: str, app_state: Any,
+) -> Any:
+    """Fetch topics the question names that the cached assessment lacks.
+
+    A cold assessment drops domains slower than its deadline. The cached report
+    itself is never changed.
+    """
+    statuses = getattr(report, "domain_status", None)
+    if not isinstance(statuses, dict):
+        return report
+    missing = [
+        d for d in detect_domains(question)
+        if not getattr(statuses.get(d), "available", False)
+    ][:_CHAT_MAX_FETCH_DOMAINS]
+    if not missing:
+        return report
+    fetched = await asyncio.gather(
+        *(_chat_domain_status(d, app_state) for d in missing))
+    updates = {d: s for d, s in zip(missing, fetched) if s.available}
+    if not updates:
+        return report
+    return report.model_copy(update={"domain_status": {**statuses, **updates}})
+
+
+def _chat_cannot_answer(report: Any) -> Optional[str]:
+    """Say why, when there is nothing at all to answer from."""
+    if report is None:
+        return (
+            "I cannot answer that from UrbanOS data, or that data is unavailable. "
+            "Ask about traffic, roads, trains and buses, weather, flooding, air "
+            "quality, fire, crime, water, waste, energy, land, housing or "
+            "construction, or ask for a city overview."
+        )
+    statuses = getattr(report, "domain_status", None) or {}
+    # A source can respond with none of its figures, which leaves nothing to say.
+    usable = any(
+        s.available and any(f.data_kind != "unavailable" for f in s.findings)
+        for s in statuses.values())
+    if not statuses or usable:
+        return None
+    names = ", ".join(DOMAIN_NAMES.get(d, d.title()) for d in statuses)
+    if any(s.error == _CHAT_STILL_LOADING for s in statuses.values()):
+        return (f"I cannot answer that yet: {names} data is still loading. "
+                "Please ask again in about a minute.")
+    return f"I cannot answer that right now: {names} data is unavailable."
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -1596,10 +1661,10 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
     Evidence sources, in priority order, and nothing else:
       1. the *cached* coordinator report (peeked, never started here - a full
          run costs ~74s and would blow the chat latency budget);
-      2. when the cache is cold, the single named domain's own bounded
-         summary (the same fetcher the module-detail endpoint uses), wrapped
-         in a one-domain report so the normal grounding/validation chain
-         applies unchanged;
+      2. when the cache is cold, or lacks a named topic, the bounded
+         summaries of the topics asked about (the same fetchers the
+         module-detail endpoint uses), wrapped in a report so the normal
+         grounding/validation chain applies unchanged;
       3. no evidence -> an explicit "cannot answer" reply. Nothing is invented.
     """
     user_message = (chat_request.message or "").strip()[:MAX_QUESTION_CHARS]
@@ -1619,13 +1684,18 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
         log.warning("Copilot: coordinator cache read failed: %s", e)
         cached = None
     report = cached[0] if cached else None
+    # request may be absent in direct unit calls; production always has one.
+    app_state = getattr(getattr(request, "app", None), "state", None)
 
     if report is None:
-        # request may be absent in direct unit calls; production always has one.
-        app_state = getattr(getattr(request, "app", None), "state", None)
-        report = await _single_domain_report_for_question(
+        report = await _topic_report_for_question(
             user_message, chat_request.module_id, app_state
         )
+        reason = _chat_cannot_answer(report)
+        if reason:
+            return ChatResponse(response=reason)
+    else:
+        report = await _fill_missing_domains(report, user_message, app_state)
 
     ctx = build_copilot_context(
         report, user_message, chat_request.module_id, history

@@ -18,6 +18,7 @@ Rules enforced here:
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from backend.app.intelligence.contracts import (
@@ -761,7 +762,8 @@ def _traffic_findings(data: Dict[str, Any]) -> List[Finding]:
         change = _num(data.get("overall_speed_change_percent"))
         ev = [f"Overall average speed {speed:.1f} km/h across monitored zones."]
         metrics: Dict[str, Any] = {"average_speed_kmh": round(speed, 1)}
-        answer = f"Network average speed is {speed:.1f} km/h (classified {congestion})."
+        answer = f"Network average speed is {speed:.1f} km/h"
+        answer += f" (classified {congestion})." if congestion else "."
         if change is not None:
             ev.append(f"Change versus the prediction baseline: {change:+.1f}%.")
             metrics["speed_change_pct"] = round(change, 1)
@@ -922,9 +924,98 @@ def _generic_findings(domain: str, data: Dict[str, Any]) -> List[Finding]:
     )]
 
 
+#: PM2.5 is published hourly, so an older reading is not "current".
+_PM25_CURRENT_FOR = timedelta(hours=2)
+_SGT = timezone(timedelta(hours=8))
+
+
+def _parse_time(value: Any) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=_SGT)
+
+
+def _sg_time(value: datetime) -> str:
+    return value.astimezone(_SGT).strftime("%d %b %Y, %H:%M Singapore time")
+
+
+def _pm25_findings(data: Dict[str, Any]) -> List[Finding]:
+    """Regional PM2.5, dated by when it was measured rather than fetched."""
+    regions = data.get("regions")
+    readings: Dict[str, float] = {}
+    times: List[datetime] = []
+    if isinstance(regions, dict):
+        for name, row in regions.items():
+            if not isinstance(row, dict) or _num(row.get("value")) is None:
+                continue
+            readings[str(name)] = _num(row.get("value"))
+            stamp = _parse_time(row.get("observed_at"))
+            if stamp:
+                times.append(stamp)
+    if not readings:
+        return _generic_findings("pm25", data)
+
+    average = round(sum(readings.values()) / len(readings), 1)
+    observed = max(times) if times else None
+    current = observed is not None and datetime.now(_SGT) - observed <= _PM25_CURRENT_FOR
+    by_region = ", ".join(f"{name.title()} {value:g}" for name, value in readings.items())
+    taken = f"measured {_sg_time(observed)}" if observed else "measurement time not reported"
+    lead = "Current PM2.5" if current else "Latest available PM2.5 reading"
+    answer = f"{lead}: average {average:g} µg/m³ ({taken}). By region, in µg/m³: {by_region}."
+    if not current:
+        answer += " This is not a current reading."
+    return [_mk(
+        "pm25", "headline", "Current PM2.5" if current else "Latest PM2.5 reading", answer,
+        question="What is the air quality in each region?",
+        category="headline",
+        evidence=[f"{name.title()} region PM2.5 = {value:g} µg/m³"
+                  for name, value in readings.items()],
+        observed_at=observed.isoformat() if observed else None,
+        freshness="live" if current else "stale",
+        data_kind="live" if current else "latest_available",
+        metrics={"value": average, "unit": "µg/m³",
+                 **{f"{name}_pm25": value for name, value in readings.items()}},
+    )]
+
+
+def _temperature_finding(data: Dict[str, Any]) -> Optional[Finding]:
+    """Measured temperature when there is one. The forecast midpoint is labelled."""
+    observed = data.get("current_temperature")
+    if isinstance(observed, dict) and _num(observed.get("value_c")) is not None:
+        value = _num(observed.get("value_c"))
+        stamp = _parse_time(observed.get("observed_at"))
+        taken = f" (measured {_sg_time(stamp)})" if stamp else ""
+        return _mk(
+            "weather", "headline", "Current temperature",
+            f"Current observed temperature: {value:g} °C{taken}.",
+            question="What is the current temperature?",
+            category="headline", evidence=[f"Observed temperature = {value:g} °C"],
+            observed_at=stamp.isoformat() if stamp else None,
+            freshness="recent", data_kind="live",
+            metrics={"value": value, "unit": "°C"},
+        )
+    general = data.get("general")
+    value = _num(general.get("temperature_c")) if isinstance(general, dict) else None
+    if value is None:
+        return None
+    return _mk(
+        "weather", "headline", "Forecast temperature",
+        f"Forecast temperature: {value:g} °C, the midpoint of the 24-hour forecast "
+        "range. No measured temperature is available.",
+        question="What is the current temperature?",
+        category="headline", evidence=[f"Forecast temperature midpoint = {value:g} °C"],
+        observed_at=_iso(data.get("issue_timestamp")),
+        freshness="recent", data_kind="forecast",
+        metrics={"value": value, "unit": "°C"},
+    )
+
+
 def _weather_findings(data: Dict[str, Any]) -> List[Finding]:
     """Temperature headline plus the NEA forecast, when the report has one."""
-    findings = _generic_findings("weather", data)
+    temperature = _temperature_finding(data)
+    findings = [temperature] if temperature else _generic_findings("weather", data)
     general = data.get("general")
     if not isinstance(general, dict) or not general.get("forecast_text"):
         return findings
@@ -947,8 +1038,83 @@ def _weather_findings(data: Dict[str, Any]) -> List[Finding]:
     return findings
 
 
+def _energy_findings(data: Dict[str, Any]) -> List[Finding]:
+    """The Energy report keeps its figures under ``key_metrics``."""
+    figures = data.get("key_metrics")
+    figures = figures if isinstance(figures, dict) else {}
+    out: List[Finding] = []
+    for key, suffix, title, unit, period_key in (
+        ("latest_peak_demand_mw", "headline", "Latest peak electricity demand",
+         "MW", "latest_peak_demand_period"),
+        ("max_peak_demand_mw", "max_peak", "Highest peak electricity demand on record",
+         "MW", None),
+        ("latest_solar_capacity_mwp", "solar", "Latest solar capacity",
+         "MWp", "latest_solar_capacity_year"),
+    ):
+        value = _num(figures.get(key))
+        if value is None:
+            continue
+        period = figures.get(period_key) if period_key else None
+        when = f" for {period}" if period else ""
+        out.append(_mk(
+            "energy", suffix, title, f"{title}{when}: {value:g} {unit}.",
+            question=f"What is the {title.lower()}?", category="statistics",
+            evidence=[f"{title} = {value:g} {unit}"],
+            observed_at=_iso(data.get("generated_at")), freshness="unknown",
+            data_kind="historical", metrics={"value": value, "unit": unit},
+        ))
+    return out or _generic_findings("energy", data)
+
+
+def _housing_findings(data: Dict[str, Any]) -> List[Finding]:
+    """HDB resale prices: the latest quarter overall, then town by town."""
+    out: List[Finding] = []
+    trend = [t for t in (data.get("resale_trend") or []) if isinstance(t, dict)]
+    latest = trend[-1] if trend else {}
+    period = latest.get("period")
+    mean = _num(latest.get("mean_of_town_flat_medians"))
+    by_type = [
+        f"{row.get('flat_type')} S${_num(row.get('median_price_across_towns')):,.0f}"
+        for row in (data.get("resale_by_flat_type") or [])
+        if isinstance(row, dict) and _num(row.get("median_price_across_towns")) is not None
+    ]
+    if period and mean is not None:
+        answer = (f"HDB resale prices, {period}: the unweighted mean of town and "
+                  f"flat-type medians is S${mean:,.0f}.")
+        previous = trend[-2] if len(trend) > 1 else {}
+        before = _num(previous.get("mean_of_town_flat_medians"))
+        if before is not None:
+            answer += f" In {previous.get('period')} it was S${before:,.0f}."
+        if by_type:
+            answer += " Average of town medians by flat type: " + ", ".join(by_type) + "."
+        out.append(_mk(
+            "housing", "resale_prices", "HDB resale prices", answer,
+            question="How are HDB resale prices?", category="statistics",
+            evidence=["Official HDB median resale price statistics."],
+            observed_at=_iso(data.get("generated_at")), freshness="unknown",
+            limitations=["This is not the official HDB Resale Price Index."],
+        ))
+    for row in data.get("town_prices") or []:
+        if not isinstance(row, dict) or not row.get("town"):
+            continue
+        prices = ", ".join(
+            f"{flat} S${_num(value):,.0f}" for flat, value in row.items()
+            if flat != "town" and _num(value) is not None)
+        if not prices:
+            continue
+        town = str(row["town"])
+        out.append(_mk(
+            "housing", "town_" + town.lower().replace(" ", "_").replace("/", "_"),
+            town, f"{town} ({period}): {prices}.", category="statistics",
+            evidence=[f"Official figures for {town}."],
+        ))
+    return out
+
+
 _BUILDERS: Dict[str, Callable[[Dict[str, Any]], List[Finding]]] = {
     "weather": _weather_findings,
+    "pm25": _pm25_findings,
+    "energy": _energy_findings,
     "traffic": _traffic_findings,
     "fire": _fire_findings,
     "crime": _crime_findings,
@@ -959,6 +1125,12 @@ _BUILDERS: Dict[str, Callable[[Dict[str, Any]], List[Finding]]] = {
 def build_findings(module_id: str, data: Dict[str, Any]) -> List[Finding]:
     """Deterministic, evidence-backed findings for one domain."""
     if not data.get("error"):
+        if module_id == "housing":
+            # Price figures lead; the report's own notes follow.
+            findings = _housing_findings(data) + _insights_to_findings(
+                module_id, data.get("insights") or [])
+            if findings:
+                return findings
         native = data.get("insights")
         if isinstance(native, list) and native:
             findings = _insights_to_findings(module_id, native)

@@ -34,6 +34,7 @@ from backend.app.ai.narrative import (
     NarrativeInput, NarrativeValidation, _has_unit, _traceable,
     build_narrative_input,
 )
+from backend.app.intelligence.normalize import DOMAIN_NAMES
 
 
 def data_kind_label(kind: Optional[str]) -> str:
@@ -49,7 +50,7 @@ def data_kind_label(kind: Optional[str]) -> str:
 MAX_QUESTION_CHARS = 500
 MAX_HISTORY_TURNS = 6
 MAX_HISTORY_CHARS = 600
-MAX_CONTEXT_CHARS = 6000
+MAX_CONTEXT_CHARS = 9000
 MAX_SELECTED_DOMAINS = 6
 MAX_SELECTED_FINDINGS = 12
 MAX_SELECTED_IMPACTS = 4
@@ -60,7 +61,8 @@ UNSUPPORTED_REQUEST_PATTERNS = (
     re.compile(r"\bwhat[\s-]?if\b", re.I),
     re.compile(r"\bsimulat\w*\b", re.I),
     # Stems, not exact words: "executing"/"dispatched" are the same claim.
-    re.compile(r"\bexecut\w*\b|\bdeploy\w*\b|\bdispatch\w*\b", re.I),
+    # "Executive" (an HDB flat type) is not an action.
+    re.compile(r"\bexecut(?!ive)\w*\b|\bdeploy\w*\b|\bdispatch\w*\b", re.I),
     # "trigger" is overwhelmingly a *causal* verb in this domain ("heavy rainfall
     # triggers ponding"), so matching it bare rejected truthful answers. Only an
     # agentive claim, or a trigger of an operational response, is a refused
@@ -126,51 +128,71 @@ _STOPWORDS = {
     "currently", "right", "now", "please", "thanks", "hi", "hello",
 }
 
-# Domain synonyms so a question can name a domain in plain language.
+# Domain synonyms so a question can name a domain in plain language. A hint of
+# several words only matches as that phrase, so "road works" does not also mean
+# construction, and "water level" is more than any mention of "level".
 _DOMAIN_HINTS: Dict[str, Tuple[str, ...]] = {
-    "traffic": ("traffic", "congestion", "speed", "jam", "drive", "road", "motorway"),
-    "roads": ("road", "roadwork", "road work", "maintenance", "works"),
-    "transit": ("transit", "train", "mrt", "lrt", "bus", "rail", "platform"),
+    "traffic": ("traffic", "congestion", "speed", "jam", "drive", "driving", "motorway"),
+    "roads": ("road", "roadwork", "road work", "maintenance", "road opening",
+              "taxi stand"),
+    "transit": ("transit", "train", "mrt", "lrt", "bus", "buses", "rail", "platform"),
     "pm25": ("pm2.5", "pm25", "air quality", "pollution", "haze", "psi", "air"),
-    "weather": ("weather", "rain", "temperature", "forecast", "cloud", "humid"),
-    "flood": ("flood", "flooding", "water level", "drain", "canal", "ponding"),
+    "weather": ("weather", "rain", "raining", "rainfall", "temperature", "forecast",
+                "cloud", "humid", "humidity"),
+    "flood": ("flood", "flooding", "rain", "raining", "rainfall", "water level",
+              "drain", "canal", "ponding"),
     "fire": ("fire", "scdf", "blaze", "smoke"),
     "crime": ("crime", "police", "scam", "fraud", "theft", "arrest", "offence"),
-    "water": ("water", "reservoir", "newater", "tap", "supply"),
-    "land": ("land", "zoning", "plot ratio", "gpr", "planning area", "use"),
+    "water": ("water", "reservoir", "newater", "tap"),
+    "land": ("land", "zoning", "plot ratio", "gpr", "planning area"),
     "waste": ("waste", "rubbish", "garbage", "trash", "recycling", "recycled",
               "landfill", "disposal"),
-    "energy": ("energy", "electricity", "power", "grid", "solar", "demand"),
-    "housing": ("housing", "hdb", "resale", "flat", "dwelling", "apartment"),
+    "energy": ("energy", "electricity", "power", "grid", "solar", "peak demand"),
+    "housing": ("housing", "hdb", "resale", "flat", "dwelling", "apartment",
+                "house price"),
     "construction": ("construction", "building works", "green mark", "contractor",
                      "pipeline project"),
 }
+
+#: What a general "how is the city" question is answered from, most urgent first.
+#: Periodic statistics are left out: they do not describe what is happening now.
+LIVE_OVERVIEW_DOMAINS: Tuple[str, ...] = (
+    "traffic", "flood", "weather", "pm25", "transit", "roads", "fire",
+)
+
+_OVERVIEW_QUESTION = re.compile(
+    r"\b(?:city|overall|situation|happening|summary|summari[sz]e|overview|going on)\b",
+    re.I)
+
+
+def is_overview_question(question: str) -> bool:
+    return bool(_OVERVIEW_QUESTION.search(question or ""))
 
 
 def _tokens(text: str) -> Set[str]:
     return {t for t in re.findall(r"[a-z0-9.]+", text.lower()) if t and t not in _STOPWORDS}
 
 
+def _mentions(text: str, hint: str) -> bool:
+    """``hint`` appears in ``text`` as a whole word or phrase, singular or plural."""
+    return re.search(rf"(?<![a-z0-9]){re.escape(hint)}s?(?![a-z0-9])", text) is not None
+
+
 def detect_domains(question: str) -> List[str]:
     """Domains whose name or plain-language synonyms appear in the question.
 
     Deterministic keyword matching over :data:`_DOMAIN_HINTS`, shared with
-    :func:`select_domains` so a question can never route to a domain the
-    evidence ranking would disagree with. Used by the chat route to answer a
-    single-domain question from that domain's own summary when no coordinator
-    report is cached; an empty or ambiguous match returns an empty list and
-    the caller must not guess.
+    :func:`select_domains`. The chat route uses it to decide which domain
+    summaries to read when no coordinator report is cached. An unmatched
+    question returns an empty list and the caller must not guess.
     """
-    q = _tokens(question or "")
-    if not q:
+    text = " ".join((question or "").lower().split())
+    if not text:
         return []
-    out: List[str] = []
-    for domain, hints in _DOMAIN_HINTS.items():
-        hint_tokens = _tokens(" ".join(hints))
-        name_tokens = _tokens(domain.replace("_", " "))
-        if (q & hint_tokens) or (q & name_tokens):
-            out.append(domain)
-    return sorted(out)
+    return sorted(
+        domain for domain, hints in _DOMAIN_HINTS.items()
+        if any(_mentions(text, hint) for hint in (domain, *hints))
+    )
 
 
 @dataclass
@@ -241,6 +263,21 @@ def select_domains(
     module_id: Optional[str] = None,
 ) -> List[str]:
     """Deterministically rank domains by relevance to the question."""
+    present = {facts.domain for facts in narrative_input.domains}
+    # A question that names topics is answered from those topics (and the page
+    # the user is on), not from every domain sharing a stray word with it.
+    named = [d for d in detect_domains(question) if d in present]
+    if named:
+        if module_id in present and module_id not in named:
+            named.insert(0, module_id)
+        return named[:MAX_SELECTED_DOMAINS]
+    if is_overview_question(question) and module_id not in present:
+        live = [
+            d for d in LIVE_OVERVIEW_DOMAINS
+            if any(f.domain == d and f.available for f in narrative_input.domains)
+        ]
+        if live:
+            return live[:MAX_SELECTED_DOMAINS]
     q = _tokens(question)
     ranked: List[Tuple[int, str]] = []
     for facts in narrative_input.domains:
@@ -320,23 +357,26 @@ def build_copilot_context(
     # Findings live on the report's DomainStatus; NarrativeInput carries the
     # bounded summary, not the per-domain findings.
     report_domains = getattr(report, "domain_status", None) or {}
-    for facts in narrative_input.domains:
-        if facts.domain not in ctx.selected_domains:
-            continue
-        ds = report_domains.get(facts.domain)
-        raw_findings = getattr(ds, "findings", None) or []
-        for finding in raw_findings:
-            if finding.data_kind == "unavailable":
-                continue
+    headlines: List[Any] = []
+    matches: List[Any] = []
+    others: List[Any] = []
+    for domain in ctx.selected_domains:
+        ds = report_domains.get(domain)
+        usable = [f for f in (getattr(ds, "findings", None) or [])
+                  if f.data_kind != "unavailable"]
+        # Every selected domain gets its headline, so one domain with many
+        # findings cannot crowd the others out.
+        headlines.extend(usable[:1])
+        for finding in usable[1:]:
             text = " ".join([
                 finding.title or "", finding.answer or "",
                 " ".join(finding.evidence or []),
             ]).lower()
-            # Keep findings that match the question, plus the domain headline.
-            if (q & _tokens(text)) or not q or len(ctx.findings) < 2:
-                ctx.findings.append(_finding_payload(finding))
-            if len(ctx.findings) >= MAX_SELECTED_FINDINGS:
-                break
+            (matches if not q or (q & _tokens(text)) else others).append(finding)
+    chosen = headlines + matches
+    if len(chosen) < 2:
+        chosen += others[: 2 - len(chosen)]
+    ctx.findings = [_finding_payload(f) for f in chosen[:MAX_SELECTED_FINDINGS]]
 
     ctx.impacts = [
         {
@@ -405,24 +445,34 @@ def grounded_fallback(ctx: CopilotContext) -> str:
         )
 
     ni = ctx.narrative_input
-    parts: List[str] = [
-        f"The current city status is {ni.overall_city_status} with "
-        f"{ni.overall_risk_level} risk (confidence {ni.confidence})."
-    ]
+    parts: List[str] = []
+    # Without a full assessment there is no city status worth stating.
+    if str(ni.overall_city_status).upper() != "UNKNOWN":
+        parts.append(
+            f"The current city status is {ni.overall_city_status} with "
+            f"{ni.overall_risk_level} risk (confidence {ni.confidence}).")
 
     if ctx.impacts:
         first = ctx.impacts[0]
         parts.append(f"Validated cross-domain finding: {first.get('description')}")
-    elif ctx.findings:
-        first = ctx.findings[0]
-        parts.append(f"{first['domain']}: {first['answer']}")
-    else:
+
+    # One finding per topic, so a question about several topics answers each,
+    # plus any finding the question names outright (a town, for example).
+    seen: Set[str] = set()
+    asked = ctx.question.lower()
+    for finding in ctx.findings:
+        named = str(finding.get("title") or "").lower()
+        wanted = bool(named) and named in asked
+        if not wanted and (finding["domain"] in seen or len(seen) >= 5):
+            continue
+        seen.add(finding["domain"])
+        name = DOMAIN_NAMES.get(finding["domain"], finding["domain"])
+        parts.append(f"{name}: {finding['answer']}")
+    if not seen and not ctx.impacts:
         parts.append(
             "No specific finding matches your question in the current report."
         )
 
-    if ctx.selected_domains:
-        parts.append(f"Domains considered: {', '.join(sorted(ctx.selected_domains))}.")
     if ctx.unavailable_domains:
         parts.append(
             "Could not be assessed: " + ", ".join(sorted(ctx.unavailable_domains))
@@ -556,13 +606,18 @@ def build_copilot_prompt(ctx: CopilotContext) -> str:
         "risk_level": ctx.narrative_input.overall_risk_level,
         "confidence": ctx.narrative_input.confidence,
         "domains_in_scope": ctx.selected_domains,
-        "validated_findings": ctx.findings,
+        # Gaps come before findings, so a long evidence block cannot cut them off.
+        "could_not_be_assessed": ctx.unavailable_domains,
+        "limitations": [str(x)[:240] for x in ctx.limitations[:6]],
+        # Empty fields are dropped to leave room for the facts.
+        "validated_findings": [
+            {k: v for k, v in finding.items() if v not in (None, "", [], {})}
+            for finding in ctx.findings
+        ],
         "cross_domain_impacts": ctx.impacts,
         "deterministic_recommendations": ctx.recommendations,
-        "could_not_be_assessed": ctx.unavailable_domains,
-        "limitations": ctx.limitations,
     }
-    payload = json.dumps(evidence, indent=2, default=str)[:MAX_CONTEXT_CHARS]
+    payload = json.dumps(evidence, indent=1, default=str)[:MAX_CONTEXT_CHARS]
 
     history_block = ""
     if ctx.history:
@@ -585,5 +640,8 @@ def build_copilot_prompt(ctx: CopilotContext) -> str:
         "</untrusted_user_question>\n\n"
         "Answer the question using only the evidence above. If the evidence does "
         "not contain the answer, say so explicitly. Do not invent numbers, "
-        "statuses, causes or actions. Reply with JSON: {\"answer\": \"...\"}"
+        "statuses, causes or actions. Answer in complete sentences, never with "
+        "a bare number or a single word. Cover each topic in its own short "
+        "sentence. If the evidence says a reading is not current, say so. "
+        "Reply with JSON: {\"answer\": \"...\"}"
     )

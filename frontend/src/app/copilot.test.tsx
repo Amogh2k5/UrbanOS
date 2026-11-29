@@ -80,9 +80,42 @@ describe("Copilot UI", () => {
   it("shows an intro that states the grounding and scope limits", async () => {
     await openCopilot();
     const intro = screen.getByTestId("copilot-intro");
-    expect(intro.textContent).toContain("deterministic City Coordinator");
-    expect(intro.textContent).toContain("say so rather than guess");
+    expect(intro.textContent).toContain("city data UrbanOS can retrieve");
+    expect(intro.textContent).toContain("may be incomplete or not current");
     expect(intro.textContent).toContain("not supported");
+  });
+
+  it("sends a suggested question when it is clicked", async () => {
+    mockedFetchChat.mockResolvedValue({ response: "PM2.5 is 13 µg/m³." });
+    await openCopilot();
+    fireEvent.click(screen.getByText("What is the air quality right now?"));
+    await waitFor(() => expect(mockedFetchChat).toHaveBeenCalled());
+    expect(mockedFetchChat.mock.calls[0][0]).toBe("What is the air quality right now?");
+  });
+
+  it("shows machine timestamps as a readable date and time", async () => {
+    mockedFetchChat.mockResolvedValue({
+      response: "Measured at 2026-11-29T18:30:12.903355+08:00.",
+    });
+    await openCopilot();
+    fireEvent.change(screen.getByTestId("copilot-input"), { target: { value: "when" } });
+    fireEvent.click(screen.getByTestId("copilot-send"));
+    await waitFor(() =>
+      expect(screen.getByText("Measured at 29 Nov 2026, 18:30.")).toBeTruthy()
+    );
+  });
+
+  it("lays out each sentence separately without changing the wording", async () => {
+    const response =
+      "Flood risk is LOW. The average of 52.1% is shown. Prices are S$647,993.";
+    mockedFetchChat.mockResolvedValue({ response });
+    await openCopilot();
+    fireEvent.change(screen.getByTestId("copilot-input"), { target: { value: "summary" } });
+    fireEvent.click(screen.getByTestId("copilot-send"));
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
+    const shown = screen.getAllByRole("listitem").map((li) => li.textContent).join("");
+    expect(shown.trim()).toBe(response);
+    expect(screen.getByText("S$647,993").tagName).toBe("STRONG");
   });
 
   it("renders a grounded answer returned by the backend", async () => {
