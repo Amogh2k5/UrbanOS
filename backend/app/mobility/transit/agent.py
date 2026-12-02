@@ -26,7 +26,7 @@ def fetch_transit_status(state: TransitState) -> Dict[str, Any]:
         "train_alerts": [{"line": a.line, "direction": a.direction,
                            "station": a.station, "message": a.message,
                            "status": a.status} for a in train_alerts],
-        "limitations": ["Bus arrival predictions are not available from the configured LTA account.",
+        "limitations": ["Live bus arrivals are not part of this status summary.",
                         "Transit status reflects stored reference data and collected train alerts."],
     }}
 

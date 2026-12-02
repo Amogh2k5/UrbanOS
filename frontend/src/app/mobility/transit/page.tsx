@@ -1,4 +1,4 @@
-import TransitMap from "@/components/map/TransitMap";
+import TransitDashboard from "@/components/transit/TransitDashboard";
 
 export default function TransitPage() {
   return (
@@ -7,10 +7,10 @@ export default function TransitPage() {
         <span className="w-2 h-9 rounded-full bg-primary" aria-hidden="true" />
         <div>
           <h1 className="text-3xl font-heading font-bold text-slate-900">Transit Network</h1>
-          <p className="text-slate-500 mt-1">Singapore bus routes, stops, and train service alerts</p>
+          <p className="text-slate-500 mt-1">Live train service, station crowding and bus arrivals in Singapore</p>
         </div>
       </div>
-      <TransitMap />
+      <TransitDashboard />
     </div>
   );
 }

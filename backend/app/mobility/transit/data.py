@@ -948,6 +948,20 @@ class TransitDataStore:
             """, (lat - deg, lat + deg, lon - deg, lon + deg, limit)).fetchall()
             return [StoredBusStop(**dict(row)) for row in rows]
 
+    def get_bus_stops_in_box(
+        self, south: float, north: float, west: float, east: float, limit: int = 800,
+    ) -> List[StoredBusStop]:
+        """Stored bus stops inside a map box (for the Transit map)."""
+        with self._conn() as conn:
+            rows = conn.execute("""
+                SELECT * FROM bus_stops
+                WHERE latitude BETWEEN ? AND ?
+                AND longitude BETWEEN ? AND ?
+                ORDER BY bus_stop_code
+                LIMIT ?
+            """, (south, north, west, east, limit)).fetchall()
+            return [StoredBusStop(**dict(row)) for row in rows]
+
     def get_all_bus_stops(self, limit: int = 5000) -> List[StoredBusStop]:
         """Get all bus stops (for map rendering)."""
         with self._conn() as conn:

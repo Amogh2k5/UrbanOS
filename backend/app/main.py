@@ -53,6 +53,8 @@ from backend.app.environment.result import RegionPrediction
 from ml.pm25.config import PRODUCTION_MODELS_DIR, RAW_PM25_CSV, RAW_WEATHER_DIR, RUNS_DIR
 from backend.app.mobility.traffic.api import router as traffic_router
 from backend.app.mobility.transit.api import router as transit_router
+from backend.app.mobility.transit.live import router as transit_live_router
+from backend.app.plancheck.api import router as plan_check_router
 from backend.app.mobility.roads.api import router as roads_router
 from backend.app.safety.fire.api import router as fire_router
 from backend.app.safety.crime.api import router as crime_router
@@ -1071,6 +1073,9 @@ Live Evidence (determines current risk):
     app.include_router(traffic_router)
     # Register mobility transit router
     app.include_router(transit_router)
+    app.include_router(transit_live_router)
+    # Register Plan Check
+    app.include_router(plan_check_router)
     # Register mobility roads router
     app.include_router(roads_router)
     # Register safety fire router

@@ -27,11 +27,12 @@ PRODUCTION_MODELS_DIR = REPO_ROOT / "ml" / "traffic" / "models" / "production"
 MODEL_PATH = PRODUCTION_MODELS_DIR / "traffic_xgboost_model.json"
 CONFIG_PATH = PRODUCTION_MODELS_DIR / "traffic_xgboost_feature_config.json"
 
-#: Switched off at the project owner's request. It has NOT been validated: in 21
-#: windows (Aug-Sep 2026) the model's mean absolute error was 8.7-12.5 km/h,
-#: against 0.2-4.8 km/h for "speeds do not change". When on, it is always shown
-#: with FORECAST_WARNING.
-FORECAST_ENABLED = False
+#: Switched on again at the project owner's request (2 December 2026). It has
+#: still NOT been validated: in 21 windows (Aug-Sep 2026) the model's mean
+#: absolute error was 8.7-12.5 km/h, against 0.2-4.8 km/h for "speeds do not
+#: change". While on, it is always shown with FORECAST_WARNING. Set this to False
+#: to switch it off; the API, page and coordinator all handle that state.
+FORECAST_ENABLED = True
 FORECAST_WARNING = (
     "Experimental forecast: in backtests it was less accurate than assuming "
     "speeds do not change. Do not rely on these numbers."

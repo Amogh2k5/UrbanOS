@@ -1064,8 +1064,8 @@ async def get_transit_status(
                 for a in train_alerts
             ],
             limitations=[
-                "Bus arrival predictions (BusArrivalv2) not available with current LTA account",
-                "Taxi availability not available with current LTA account",
+                "Bus arrivals are fetched on request and are not part of this summary",
+                "Taxi availability is not connected",
                 "Reference data (services/routes/stops) updated daily",
                 "Train alerts collected every 5 minutes",
             ],

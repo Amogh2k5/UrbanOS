@@ -32,8 +32,9 @@ import CitySituationPanel from "@/components/city/CitySituationPanel";
 import DomainKpiGrid from "@/components/city/DomainKpiGrid";
 import KpiInsightPanel from "@/components/city/KpiInsightPanel";
 import { substantiveFindings } from "@/components/city/presentation";
-import { Send, X, MessageSquare } from "lucide-react";
+import { Send, X, MessageSquare, CalendarCheck } from "lucide-react";
 import AssistantAnswer from "@/components/city/AssistantAnswer";
+import PlanCheckPanel from "@/components/plancheck/PlanCheckPanel";
 
 /** Starter questions shown in the empty chat. */
 const CHAT_SUGGESTIONS = [
@@ -57,6 +58,7 @@ export default function OverviewPage() {
 
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<
     Array<{ role: "user" | "assistant"; text: string }>
   >([]);
@@ -246,9 +248,23 @@ export default function OverviewPage() {
       )}
 
       {/* Copilot (existing behaviour; Phase 5 grounds it) */}
+      {/* Plan Check sits beside the assistant; only one of the two panels is open at a time. */}
       <button
         type="button"
-        onClick={() => setChatOpen((v) => !v)}
+        onClick={() => { setPlanOpen((v) => !v); setChatOpen(false); }}
+        data-testid="plancheck-toggle"
+        aria-label="Toggle Plan Check"
+        aria-expanded={planOpen}
+        title="Plan Check"
+        className="fixed bottom-6 right-24 w-14 h-14 bg-obsidian text-[#c6e75a] rounded-full shadow-lg hover:scale-105 transition-transform z-[100] flex items-center justify-center ring-4 ring-slate-200"
+      >
+        <CalendarCheck size={22} />
+      </button>
+      <PlanCheckPanel open={planOpen} onClose={() => setPlanOpen(false)} />
+
+      <button
+        type="button"
+        onClick={() => { setChatOpen((v) => !v); setPlanOpen(false); }}
         data-testid="copilot-toggle"
         aria-label="Toggle assistant"
         className="fixed bottom-6 right-6 w-14 h-14 bg-primary text-obsidian rounded-full shadow-lg hover:scale-105 transition-transform z-[100] flex items-center justify-center ring-4 ring-slate-200"
