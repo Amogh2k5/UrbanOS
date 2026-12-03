@@ -393,7 +393,7 @@ class UrbanOSAIService:
         )
 
     # ---------------------------------------------------------------- provider
-    async def _generate(
+    async def _generate_remote(
         self,
         prompt: str,
         max_tokens: int = NARRATIVE_MAX_TOKENS,
@@ -512,7 +512,7 @@ class UrbanOSAIService:
         return str(content).strip() or None
 
     # ------------------------------------------------------------ tool calls
-    async def chat_tools(
+    async def _chat_tools_remote(
         self,
         messages: List[Dict[str, Any]],
         tools: List[Dict[str, Any]],
@@ -548,6 +548,60 @@ class UrbanOSAIService:
         except (httpx.HTTPError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
             log.warning("UrbanOS AI: tool call failed: %s", _scrub(exc))
             return None
+
+    # ---------------------------------------------------------- local fallback
+    async def _generate(self, prompt: str, *args: Any, **kwargs: Any) -> Optional[str]:
+        """OpenRouter first, then a local Ollama model if one is configured."""
+        text = await self._generate_remote(prompt, *args, **kwargs)
+        if text is not None or not self._client:
+            return text
+        system = kwargs.get("system", SYSTEM_INSTRUCTIONS)
+        body: Dict[str, Any] = {
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": prompt}],
+            "max_tokens": max(600, kwargs.get("max_tokens") or 0),
+        }
+        if kwargs.get("structured"):
+            body["response_format"] = {"type": "json_schema", "json_schema": _NARRATIVE_JSON_SCHEMA}
+        message = await self._local_chat(body)
+        content = str((message or {}).get("content") or "").strip()
+        if content:
+            self._last_generate_truncated = False
+            self._last_generate_transport_failed = False
+        return content or None
+
+    async def chat_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        max_tokens: int = 700,
+    ) -> Optional[Dict[str, Any]]:
+        message = await self._chat_tools_remote(messages, tools, max_tokens)
+        if message is not None or not self._client:
+            return message
+        return await self._local_chat(
+            {"messages": messages, "tools": tools, "max_tokens": max_tokens})
+
+    async def _local_chat(self, body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Off unless URBANOS_OLLAMA_MODEL is set. Its answers pass the same checks."""
+        model = os.getenv("URBANOS_OLLAMA_MODEL", "").strip()
+        if not model:
+            return None
+        base = os.getenv("URBANOS_OLLAMA_URL", "http://localhost:11434/v1")
+        log.warning("UrbanOS AI: OpenRouter gave no answer; using local model %s.", model)
+        body = {**body, "model": model, "temperature": 0.2, "reasoning_effort": "none"}
+        try:
+            async with httpx.AsyncClient(base_url=base, timeout=45.0) as client:
+                response = await client.post("/chat/completions", json=body)
+                response.raise_for_status()
+                choice = response.json()["choices"][0]
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            log.warning("UrbanOS AI: local model failed: %s", type(exc).__name__)
+            return None
+        if choice.get("finish_reason") == "length":
+            log.warning("UrbanOS AI: local answer truncated.")
+            return None
+        return dict(choice["message"])
 
     # ------------------------------------------------------- quota protection
     def _in_quota_cooldown(self) -> bool:

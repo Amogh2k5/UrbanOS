@@ -25,6 +25,8 @@ import sys
 
 os.environ["URBANOS_COORDINATOR_BACKGROUND"] = "0"
 os.environ["URBANOS_BACKGROUND_SERVICES"] = "0"
+# Tests never call a local Ollama model, whatever .env says.
+os.environ["URBANOS_OLLAMA_MODEL"] = ""
 
 import pytest  # noqa: E402
 

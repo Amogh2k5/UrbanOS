@@ -17,6 +17,7 @@ from langgraph.graph import END, START, StateGraph
 
 from backend.app.ai.service import get_ai_service
 from backend.app.assistant import grounding, tools
+from backend.app.overview import instant
 from backend.app.plancheck.models import SG
 
 log = logging.getLogger(__name__)
@@ -134,6 +135,10 @@ def _graph():
 
 async def ask(message: str, history: List[Dict[str, str]]) -> Dict[str, Any]:
     nothing = {"ok": False, "answer": "", "checked": []}
+    # Saved rules and "why is there traffic" are answered without AI.
+    ready = await asyncio.to_thread(instant.answer, message, history)
+    if ready:
+        return {"ok": True, "answer": ready, "checked": []}
     if not get_ai_service().is_available():
         return nothing
     now = datetime.now(SG)

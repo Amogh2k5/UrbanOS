@@ -1,0 +1,74 @@
+{
+  "checked": "4 Dec 2026",
+  "rules": [
+    {
+      "id": "drones",
+      "topic": "flying drones",
+      "match": "\\b(drones?|unmanned aircraft|uav)\\b",
+      "answer": [
+        "Register a drone that weighs more than 250 g.",
+        "Flying for an event attended by more than 50 people needs an Operator Permit and an Activity Permit.",
+        "A permit is also needed above 200 feet, in restricted or danger areas, or within 5 km of an airport or military airbase.",
+        "Flying is never allowed in prohibited areas."
+      ],
+      "agency": "Civil Aviation Authority of Singapore",
+      "url": "https://www.caas.gov.sg/unmanned-aircraft/requirements-for-flying-ua/"
+    },
+    {
+      "id": "e-scooters",
+      "topic": "e-scooters",
+      "match": "\\b(e[- ]?scooters?|pmds?|personal mobility devices?)\\b",
+      "answer": [
+        "E-scooters can only be ridden on cycling paths. They are not allowed on footpaths or roads.",
+        "Riding on a footpath can mean a fine of up to $2,000, up to 3 months in jail, or both."
+      ],
+      "agency": "Land Transport Authority",
+      "url": "https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/vehicle-types-and-registrations/active-mobility-devices/E-Scooters.html"
+    },
+    {
+      "id": "littering",
+      "topic": "littering",
+      "match": "\\b(litter\\w*)\\b",
+      "answer": [
+        "A first littering offence carries a composition fine of $300.",
+        "Littering from a flat can mean a court fine of up to $2,000 for a first conviction, and a Corrective Work Order."
+      ],
+      "agency": "National Environment Agency",
+      "url": "https://www.nea.gov.sg/service-and-information/public-health-cleanliness/keeping-singapore-clean"
+    },
+    {
+      "id": "smoking",
+      "topic": "smoking",
+      "match": "\\b(smok\\w+|cigarettes?)\\b",
+      "answer": [
+        "Smoking is banned in many public places, including inside buildings, at public transport facilities, in food places, in parks and gardens and in recreational areas.",
+        "It is also banned within set distances of certain entrances and facilities."
+      ],
+      "agency": "National Environment Agency",
+      "url": "https://www.nea.gov.sg/service-and-information/smoking-prohibition"
+    },
+    {
+      "id": "park-groups",
+      "topic": "group activities in nature parks",
+      "match": "\\b(parks?|nature reserves?|pulau ubin|rail corridor|group activit\\w+|guided walks?)\\b",
+      "answer": [
+        "Organisers of group activities with more than 30 people need a permit in the nature park networks, the Rail Corridor and Pulau Ubin.",
+        "Apply at least 1 month ahead, or 2 months for Pulau Ubin. There is no application fee.",
+        "Other parks and event venues have their own rules, which this does not cover."
+      ],
+      "agency": "National Parks Board",
+      "url": "https://www.nparks.gov.sg/services/apply-organised-group-activity-permit"
+    },
+    {
+      "id": "assembly",
+      "topic": "public assemblies and processions",
+      "match": "\\b(protests?|assembl\\w+|processions?|rall(y|ies)|march(es|ing)?|demonstrations?)\\b",
+      "answer": [
+        "A Police permit is required for a public assembly or procession.",
+        "Organising or taking part in one without a permit is an offence under the Public Order Act."
+      ],
+      "agency": "Singapore Police Force",
+      "url": "https://www.police.gov.sg/media-hub/news/2024/20241011_advisory_on_events_and_public_assemblies_in_relation_to_israel_hamas_conflict"
+    }
+  ]
+}

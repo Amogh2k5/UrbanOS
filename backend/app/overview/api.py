@@ -28,7 +28,7 @@ from backend.app.ai.service import get_ai_service, UrbanOSAIService
 # module no longer calls it: the chat route must only ever *peek* at the
 # coordinator cache (starting a ~74s run inside a chat request is what blew
 # its latency budget), and tests assert on this attribute to enforce that.
-from backend.app.overview import area_answers
+from backend.app.overview import area_answers, instant
 from backend.app.coordinator.access import city_report_cached, peek_city_report_cached  # noqa: F401
 from backend.app.intelligence.contracts import DomainStatus
 from backend.app.intelligence.normalize import (
@@ -1676,6 +1676,10 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
         {"role": h.role, "text": (h.text or "")[:MAX_HISTORY_CHARS]}
         for h in (chat_request.history or [])[-MAX_HISTORY_TURNS:]
     ]
+
+    ready = await asyncio.to_thread(instant.answer, user_message, history)
+    if ready:
+        return ChatResponse(response=ready)
 
     # A named planning area is answered from that area's own data where there is
     # any. Otherwise the reply says the figures are not specific to the area.
