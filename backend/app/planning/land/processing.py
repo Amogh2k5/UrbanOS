@@ -256,11 +256,11 @@ def build_planning_section(snap: LandSnapshot) -> PlanningSection:
 
     index = snap.planning_area_index
     # zone area + count per (planning area code, lu group)
-    # zone area per (planning area, land-use group) and zone counts per designation
+    # zone area per (planning area, land-use group) and per (planning area, designation)
     pa_area: Dict[str, Dict[str, float]] = {}
     pa_codes: Dict[str, int] = {}
     pa_total: Dict[str, float] = {}
-    pa_dom_counts: Dict[str, Tuple[int, str]] = {}
+    pa_desc_area: Dict[str, Dict[str, float]] = {}
 
     for rec in snap.land_use or []:
         pa_code = None
@@ -275,9 +275,8 @@ def build_planning_section(snap: LandSnapshot) -> PlanningSection:
                 pa_area[key].get(category_group(rec["lu_desc"]), 0.0) + area
             )
             pa_total[key] = pa_total.get(key, 0.0) + area
-        desc = rec["lu_desc"]
-        cnt, best_desc = pa_dom_counts.get(key, (0, desc))
-        pa_dom_counts[key] = (cnt + 1, best_desc)
+            by_desc = pa_desc_area.setdefault(key, {})
+            by_desc[rec["lu_desc"]] = by_desc.get(rec["lu_desc"], 0.0) + area
 
     sec.planning_area_count = len(areas)
     out: List[PlanningArea] = []
@@ -285,8 +284,10 @@ def build_planning_section(snap: LandSnapshot) -> PlanningSection:
         key = str(pa.get("code") or pa.get("name"))
         total = pa_total.get(key)
         groups = pa_area.get(key, {})
-        dom_count, dom_desc = pa_dom_counts.get(key, (0, None))
-        dom_pct = _percent(float(dom_count), float(pa_codes.get(key, 0) or 0)) if pa_codes.get(key) else None
+        # Dominant = the designation covering the most zoned area, with its share.
+        by_desc = pa_desc_area.get(key, {})
+        dom_desc = max(by_desc, key=by_desc.get) if by_desc else None
+        dom_pct = _percent(by_desc[dom_desc], total) if dom_desc else None
         out.append(
             PlanningArea(
                 name=pa["name"],

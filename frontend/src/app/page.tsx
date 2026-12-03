@@ -35,6 +35,7 @@ import { substantiveFindings } from "@/components/city/presentation";
 import { Send, X, MessageSquare, CalendarCheck } from "lucide-react";
 import AssistantAnswer from "@/components/city/AssistantAnswer";
 import PlanCheckPanel from "@/components/plancheck/PlanCheckPanel";
+import { askLive } from "@/services/assistant";
 
 /** Starter questions shown in the empty chat. */
 const CHAT_SUGGESTIONS = [
@@ -61,8 +62,9 @@ export default function OverviewPage() {
   const [failedLoads, setFailedLoads] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<
-    Array<{ role: "user" | "assistant"; text: string }>
+    Array<{ role: "user" | "assistant"; text: string; checked?: string[] }>
   >([]);
+  const [liveLookups, setLiveLookups] = useState(true);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -198,6 +200,12 @@ export default function OverviewPage() {
     setChatMessages((prev) => [...prev, { role: "user", text: message }]);
 
     try {
+      // Live lookups first; anything they cannot answer goes to the original chatbot.
+      const live = liveLookups ? await askLive(message, history).catch(() => null) : null;
+      if (live?.ok) {
+        setChatMessages((prev) => [...prev, { role: "assistant", text: live.answer, checked: live.checked }]);
+        return;
+      }
       const res = await fetchChat(message, undefined, history);
       setChatMessages((prev) => [...prev, { role: "assistant", text: res.response }]);
     } catch (e) {
@@ -320,8 +328,9 @@ export default function OverviewPage() {
                 </p>
                 <p className="text-xs text-white/70 leading-relaxed">
                   Answers use the city data UrbanOS can retrieve, which may be
-                  incomplete or not current. What-if simulation and operational
-                  actions are not supported.
+                  incomplete or not current. With live lookups on, it can check bus
+                  arrivals and compare places for an event. What-if simulation and
+                  operational actions are not supported.
                 </p>
                 <div className="flex flex-col gap-2 pt-1">
                   {CHAT_SUGGESTIONS.map((suggestion) => (
@@ -347,12 +356,17 @@ export default function OverviewPage() {
                   }`}
                 >
                   {m.role === "user" ? m.text : <AssistantAnswer text={m.text} />}
+                  {m.checked && m.checked.length > 0 && (
+                    <p data-testid="copilot-checked" className="mt-2 text-[10px] text-white/60">
+                      Checked just now: {m.checked.join(", ")}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
             {chatLoading && (
               <p data-testid="copilot-loading" className="text-xs text-[#c6e75a] animate-pulse">
-                Checking validated city intelligence...
+                {liveLookups ? "Looking things up..." : "Checking validated city intelligence..."}
               </p>
             )}
             {chatError && (
@@ -362,6 +376,15 @@ export default function OverviewPage() {
             )}
           </div>
 
+          <label className="flex items-center gap-2 px-4 pt-2 bg-obsidian text-[11px] text-white/70 shrink-0">
+            <input
+              type="checkbox"
+              checked={liveLookups}
+              onChange={(e) => setLiveLookups(e.target.checked)}
+              data-testid="copilot-live"
+            />
+            Live lookups
+          </label>
           <div className="p-3 bg-obsidian flex gap-2 shrink-0">
             <input
               type="text"

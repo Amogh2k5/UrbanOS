@@ -7,6 +7,7 @@
 import React from "react";
 import { AlertTriangle, MapPin, Clock, X } from "lucide-react";
 import type { AlertItem } from "@/services/api";
+import AlertAssist from "@/components/city/AlertAssist";
 
 interface Props {
   alerts: AlertItem[];
@@ -172,6 +173,8 @@ export default function Alerts({ alerts, onDismiss }: Props) {
                     )}
                   </div>
                 )}
+
+                <AlertAssist alert={alert} />
               </div>
             </div>
           </li>

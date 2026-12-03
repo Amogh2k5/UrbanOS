@@ -305,7 +305,19 @@ def test_planning_area_land_use_attributed(snap):
     assert bt.outer_ring, "map geometry must be carried for /map"
 
 
-def test_dominant_category_is_most_frequent_designation(snap):
+def test_dominant_category_is_the_designation_with_most_area(snap):
+    def zone(desc, area):
+        return parse_land_use_feature(land_use_feature(desc, "2.8", area, 103.84, 1.30))
+
+    # PARK has the most zones and is last; RESIDENTIAL has the most area.
+    snap.land_use = [zone("RESIDENTIAL", 600.0), *[zone("PARK", 100.0) for _ in range(4)]]
+    areas = build_planning_section(snap).planning_areas
+    bt = next(p for p in areas if p.name == "BUKIT TIMAH")
+    assert bt.dominant_category == "Residential"
+    assert bt.dominant_category_pct == pytest.approx(60.0)
+
+
+def test_dominant_category_is_present_wherever_there_are_zones(snap):
     sec = build_planning_section(snap)
     for p in sec.planning_areas:
         if p.zone_count:

@@ -1,6 +1,6 @@
 /**
- * Lays an assistant reply out for reading: one row per sentence, with figures
- * picked out. Apart from making timestamps readable, the wording is never
+ * Lays an assistant reply out for reading: one row per sentence, or the reply's
+ * own lines when it has them, with figures picked out. Apart from making timestamps readable, the wording is never
  * changed, and everything is rendered as plain text.
  */
 
@@ -43,6 +43,25 @@ function Highlighted({ text }: { text: string }) {
 }
 
 export default function AssistantAnswer({ text }: { text: string }) {
+  // A reply that already has lines (a list of sales, say) keeps its own layout.
+  const lines = readableTimes(text.trim()).split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.length > 1) {
+    return (
+      <div className="space-y-1.5">
+        {lines.map((line, i) => {
+          const item = line.startsWith("- ");
+          return (
+            <p key={i} className={item ? "flex gap-2 pl-2" : undefined}>
+              {item && <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#c6e75a]" />}
+              <span>
+                <Highlighted text={item ? line.slice(2) : line} />
+              </span>
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
   const sentences = readableTimes(text.trim()).split(SENTENCE_BREAK);
   if (sentences.length < 2) {
     return <Highlighted text={sentences[0] ?? ""} />;

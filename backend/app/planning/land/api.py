@@ -11,12 +11,16 @@ import os
 import sys
 import threading
 import time
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
 from backend.app.planning.land.agent import run_land_agent
 from backend.app.planning.land.models import LandReport
+from backend.app.planning.land.processing import SG_TZ
+from backend.app.planning.land.site_estimate import EstimateUnavailable, estimate_site
+from backend.app.planning.land.sources import LandDataClient, _collect
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/planning/land", tags=["planning-land"])
@@ -145,6 +149,39 @@ def land_gls(refresh: bool = Query(False)) -> Dict[str, Any]:
         "cadastral": r.cadastral.model_dump(mode="json"),
         "price_forecast": r.price_forecast.model_dump(mode="json"),
     }
+
+
+_GLS_CACHE: Dict[str, Any] = {"records": None, "expires_at": 0.0}
+_gls_lock = threading.Lock()
+
+
+def get_gls_records() -> List[Dict[str, Any]]:
+    """Only the sale sites, so an estimate never waits for the full Land report."""
+    with _gls_lock:
+        if _GLS_CACHE["records"] is not None and time.time() < _GLS_CACHE["expires_at"]:
+            return _GLS_CACHE["records"]
+        records, _invalid, _total, _info, error, _dupes = _collect(LandDataClient(), "gls_sites")
+        if error is not None or not records:
+            log.warning("Site estimate: URA sale sites unavailable: %s", error)
+            raise HTTPException(status_code=503, detail="URA sale site records are unavailable.")
+        _GLS_CACHE["records"] = records
+        _GLS_CACHE["expires_at"] = time.time() + float(os.getenv("URBANOS_LAND_TTL_S", "900"))
+        return records
+
+
+@router.get("/site-estimate")
+def land_site_estimate(
+    lat: float = Query(..., ge=1.15, le=1.48),
+    lon: float = Query(..., ge=103.6, le=104.1),
+    gfa: float = Query(..., gt=0, le=2_000_000),
+    gpr: float = Query(..., gt=0, le=30),
+    condo: bool = Query(True),
+) -> Dict[str, Any]:
+    """Ridge-regression price estimate for one residential (non-landed) site."""
+    try:
+        return estimate_site(get_gls_records(), lat, lon, datetime.now(SG_TZ).year, gfa, gpr, condo)
+    except EstimateUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("/industrial")

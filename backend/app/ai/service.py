@@ -511,6 +511,44 @@ class UrbanOSAIService:
             return None
         return str(content).strip() or None
 
+    # ------------------------------------------------------------ tool calls
+    async def chat_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        max_tokens: int = 700,
+    ) -> Optional[Dict[str, Any]]:
+        """One provider call that may ask for tools. The message, or ``None`` on failure."""
+        if not self._client or self._in_quota_cooldown():
+            return None
+        client = await self._ensure_client()
+        if client is None:
+            return None
+        body: Dict[str, Any] = {
+            "model": self.model, "messages": messages, "tools": tools,
+            "max_tokens": max_tokens, "temperature": 0.2,
+            "reasoning": {"enabled": False},
+        }
+        try:
+            response = await client.post("/chat/completions", json=body)
+            if response.status_code == 400 and "reasoning" in response.text.lower():
+                body.pop("reasoning", None)
+                response = await client.post("/chat/completions", json=body)
+            if response.status_code == 429:
+                self._open_quota_cooldown(response)
+                return None
+            if response.status_code >= 400:
+                log.warning("UrbanOS AI: tool call failed with HTTP %s.", response.status_code)
+                return None
+            choice = response.json()["choices"][0]
+            if choice.get("finish_reason") == "length":
+                log.warning("UrbanOS AI: tool answer truncated.")
+                return None
+            return dict(choice["message"])
+        except (httpx.HTTPError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as exc:
+            log.warning("UrbanOS AI: tool call failed: %s", _scrub(exc))
+            return None
+
     # ------------------------------------------------------- quota protection
     def _in_quota_cooldown(self) -> bool:
         """True while a 429 cooldown is still open.

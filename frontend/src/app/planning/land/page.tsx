@@ -7,6 +7,7 @@ import { AlertTriangle, Building2, Factory, Info, Layers, MapPin, RefreshCw, Shi
 import { domainCardClass } from "@/components/city/presentation";
 import { GroupBars, GroupShareBar, YearBars } from "./LandCharts";
 import LandPriceForecast from "./LandPriceForecast";
+import LandSiteEstimate from "./LandSiteEstimate";
 import { DATA_KIND_STYLE, GROUP_COLOR, GROUP_LABEL, SOURCE_STATUS_STYLE } from "./landConstants";
 import {
   fetchLandGls,
@@ -774,6 +775,10 @@ export default function LandPage() {
 
                   <div className="mt-4">
                     <LandPriceForecast section={gls?.price_forecast ?? null} />
+                  </div>
+
+                  <div className="mt-4">
+                    <LandSiteEstimate />
                   </div>
 
                   {cad && (

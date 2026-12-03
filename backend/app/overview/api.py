@@ -28,6 +28,7 @@ from backend.app.ai.service import get_ai_service, UrbanOSAIService
 # module no longer calls it: the chat route must only ever *peek* at the
 # coordinator cache (starting a ~74s run inside a chat request is what blew
 # its latency budget), and tests assert on this attribute to enforce that.
+from backend.app.overview import area_answers
 from backend.app.coordinator.access import city_report_cached, peek_city_report_cached  # noqa: F401
 from backend.app.intelligence.contracts import DomainStatus
 from backend.app.intelligence.normalize import (
@@ -1676,6 +1677,24 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
         for h in (chat_request.history or [])[-MAX_HISTORY_TURNS:]
     ]
 
+    # A named planning area is answered from that area's own data where there is
+    # any. Otherwise the reply says the figures are not specific to the area.
+    notice = ""
+    areas = area_answers.find_areas(user_message, history)
+    if areas:
+        topics = area_answers.topics_for(
+            user_message, chat_request.module_id, _CHAT_MODULE_IDS)
+        if topics:
+            text, unnarrowed = await asyncio.to_thread(
+                area_answers.answer, user_message, areas, topics, DOMAIN_NAMES)
+            if unnarrowed:
+                where = " or ".join(area_answers.display_name(a) for a in areas)
+                notice = (f"UrbanOS has no {', '.join(unnarrowed)} figures specific "
+                          f"to {where}.")
+            if text:
+                return ChatResponse(response="\n\n".join(filter(None, [text, notice])))
+            notice += " What follows is not specific to that area.\n\n"
+
     # Cache-only read of the shared coordinator report: this route must never
     # run the coordinator itself.
     try:
@@ -1693,7 +1712,7 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
         )
         reason = _chat_cannot_answer(report)
         if reason:
-            return ChatResponse(response=reason)
+            return ChatResponse(response=notice + reason)
     else:
         report = await _fill_missing_domains(report, user_message, app_state)
 
@@ -1704,7 +1723,7 @@ async def chat(request: Request, chat_request: ChatRequest) -> ChatResponse:
 
     ai_service = get_ai_service()
     answer, _validation = await _copilot_answer(ai_service, ctx)
-    return ChatResponse(response=answer or fallback)
+    return ChatResponse(response=notice + (answer or fallback))
 
 
 log.info("UrbanOS Overview API router initialized (direct service mode, no HTTP loopback).")

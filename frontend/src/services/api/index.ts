@@ -1722,6 +1722,30 @@ export const fetchLandPlanningAreas = (refresh = false) =>
 export const fetchLandGls = (refresh = false) =>
   fetchLand<LandGlsResponse>('/api/planning/land/gls', refresh);
 
+export interface LandSiteEstimateResponse {
+  price_per_gfa: number;
+  total_price: number;
+  training_sites: number;
+  market_year: number;
+  market_median_per_gfa: number;
+  accuracy: { median_error_pct: number; mean_error_pct: number; sites_tested: number; first_year: number; last_year: number } | null;
+  comparables: {
+    location: string | null;
+    award_year: number;
+    distance_km: number;
+    price_per_gfa: number;
+    vs_market_pct: number;
+  }[];
+  warnings: string[];
+}
+
+export const fetchLandSiteEstimate = (
+  lat: number, lon: number, gfa: number, gpr: number, condo: boolean,
+) =>
+  fetchLand<LandSiteEstimateResponse>(
+    `/api/planning/land/site-estimate?lat=${lat}&lon=${lon}&gfa=${gfa}&gpr=${gpr}&condo=${condo}`,
+  );
+
 export const fetchLandIndustrial = (refresh = false) =>
   fetchLand<LandIndustrialResponse>('/api/planning/land/industrial', refresh);
 
