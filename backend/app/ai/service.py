@@ -398,6 +398,7 @@ class UrbanOSAIService:
         prompt: str,
         max_tokens: int = NARRATIVE_MAX_TOKENS,
         structured: bool = True,
+        system: str = SYSTEM_INSTRUCTIONS,
     ) -> Optional[str]:
         """One provider call. Returns raw text, or ``None`` on any failure.
 
@@ -425,7 +426,7 @@ class UrbanOSAIService:
         body: Dict[str, Any] = {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": SYSTEM_INSTRUCTIONS},
+                {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
             "max_tokens": max_tokens,

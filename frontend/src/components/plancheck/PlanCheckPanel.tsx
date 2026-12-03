@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   API_BASE, addDays, describeFailure, describeWhen, groupChecks, singaporeToday, validatePlan,
-  type PlanForm, type PlanReport,
+  type PlanForm, type PlanReport, type ReadReply,
 } from "./helpers";
 
 type View = "form" | "loading" | "results";
@@ -27,6 +27,9 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
   const [view, setView] = useState<View>("form");
   const [problem, setProblem] = useState<string | null>(null);
   const [report, setReport] = useState<PlanReport | null>(null);
+  const [text, setText] = useState("");
+  const [reading, setReading] = useState(false);
+  const [readNotes, setReadNotes] = useState<string[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
   const areas = areaReply?.areas ?? null;
@@ -62,6 +65,34 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
 
   const update = (key: keyof PlanForm) => (event: { target: { value: string } }) =>
     setForm((was) => ({ ...was, [key]: event.target.value }));
+
+  // The AI only fills the form. The user checks it and runs the check themselves.
+  const read = async () => {
+    setReading(true);
+    setReadNotes([]);
+    setProblem(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/plan-check/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim() }),
+      });
+      if (!response.ok) throw new Error("bad status");
+      const body = (await response.json()) as ReadReply;
+      const fields = body.fields;
+      if (!body.ok || !fields) {
+        setReadNotes([body.message ?? "That could not be read. Fill in the form below instead."]);
+        return;
+      }
+      // Replace every field, so nothing from an earlier plan is left behind.
+      setForm({ area: fields.area ?? "", date: fields.date ?? "", start: fields.start ?? "", end: fields.end ?? "" });
+      setReadNotes(["Check what was filled in below, then press Check my plan.", ...fields.notes]);
+    } catch {
+      setReadNotes(["That could not be read. Fill in the form below instead."]);
+    } finally {
+      setReading(false);
+    }
+  };
 
   const submit = async () => {
     const reason = validatePlan({ ...form, date }, now());
@@ -113,6 +144,31 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
               This version checks outdoor events that end within the next 24 hours.
             </p>
 
+            <div className="mb-4">
+              <textarea
+                aria-label="Describe your event"
+                value={text}
+                maxLength={300}
+                rows={2}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Describe it, e.g. fun run in Bedok tomorrow 4 to 6 pm"
+                className="w-full resize-none rounded-2xl border border-white/30 bg-transparent px-3 py-2 text-[13.5px] text-white placeholder:text-white/50 focus:border-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => void read()}
+                disabled={reading || !areas || text.trim().length < 3}
+                className="mt-1 rounded-full border border-white/40 px-4 py-1.5 text-[13px] font-semibold disabled:opacity-50"
+              >
+                {reading ? "Reading…" : "Fill the form with AI"}
+              </button>
+              {readNotes.length > 0 && (
+                <ul role="status" className="mt-2 space-y-0.5 text-[12.5px] text-white/80">
+                  {readNotes.map((note) => <li key={note}>{note}</li>)}
+                </ul>
+              )}
+            </div>
+
             <form
               onSubmit={(event) => { event.preventDefault(); void submit(); }}
               className="font-heading text-xl font-medium leading-[2.4]"
@@ -150,9 +206,42 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
           </div>
         )}
 
-        {view === "results" && report && <Results report={report} onEdit={() => setView("form")} onNew={() => { setReport(null); setForm({ area: "", date: today, start: "", end: "" }); setProblem(null); setView("form"); }} />}
+        {view === "results" && report && <Results report={report} onEdit={() => setView("form")} onNew={() => { setReport(null); setForm({ area: "", date: today, start: "", end: "" }); setText(""); setReadNotes([]); setProblem(null); setView("form"); }} />}
       </div>
     </div>
+  );
+}
+
+function Summary({ reportId }: { reportId: string }) {
+  const [summary, setSummary] = useState<{ source: "ai" | "unavailable"; text: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/plan-check/summary/${reportId}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("bad status");
+        const body = (await response.json()) as { source: "ai" | "unavailable"; text: string };
+        if (!cancelled) setSummary(body);
+      } catch {
+        if (!cancelled) setSummary({ source: "unavailable", text: "" });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [reportId]);
+
+  if (summary?.source !== "ai") {
+    return (
+      <p data-testid="plancheck-summary" role="status" className="mt-3 text-xs text-white/60">
+        {summary ? "AI summary unavailable. The results below are complete." : "Writing the summary…"}
+      </p>
+    );
+  }
+  return (
+    <section data-testid="plancheck-summary" aria-live="polite" className="mt-3 rounded-2xl bg-white/10 px-3 py-2">
+      <h4 className="font-heading text-xs font-semibold !text-[#c6e75a]">AI summary</h4>
+      <p className="mt-1 text-[13.5px]">{summary.text}</p>
+    </section>
   );
 }
 
@@ -186,6 +275,8 @@ function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => 
     <div data-testid="plancheck-results">
       <p className="text-[13px] text-white/70">{describeWhen(report.plan)}</p>
       <h3 className={`mt-1 font-heading text-2xl font-semibold leading-tight ${headlineColor}`}>{report.overall.headline}</h3>
+
+      {report.report_id && report.checks.some((c) => c.status === "watch") && <Summary key={report.report_id} reportId={report.report_id} />}
 
       {weather && (
         <div className="mt-3">

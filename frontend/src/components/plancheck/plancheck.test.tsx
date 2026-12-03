@@ -226,6 +226,31 @@ describe("Plan Check panel", () => {
     expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("");
   });
 
+  it("fills the form from typed words without running the check", async () => {
+    reply = () => json({ ok: true, fields: { area: "Bedok", date: "2026-12-03", start: "16:00", end: null, notes: ["No end time was understood."] } });
+    open();
+    await fill();
+    fireEvent.change(screen.getByLabelText("Describe your event"), { target: { value: "run in Bedok at 4 pm" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill the form with AI" }));
+    await waitFor(() => expect(screen.getByText("No end time was understood.")).toBeTruthy());
+    expect((screen.getByLabelText("Area") as HTMLSelectElement).value).toBe("Bedok");
+    expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("");
+    expect(calls.some((c) => c.url.endsWith("/check"))).toBe(false);
+  });
+
+  it("says so when the AI summary is unavailable", async () => {
+    reply = () => json(report({ report_id: "abc" }));
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/areas")) return json({ areas: ["Tampines"] });
+      if (url.endsWith("/summary/abc")) return json({ source: "unavailable", text: "" });
+      return reply();
+    }));
+    open();
+    await fill();
+    fireEvent.click(screen.getByRole("button", { name: "Check my plan" }));
+    expect(await screen.findByText("AI summary unavailable. The results below are complete.")).toBeTruthy();
+  });
+
   it("closes with Escape and with the close button", () => {
     const onClose = vi.fn();
     render(<PlanCheckPanel open onClose={onClose} now={() => NOW} />);

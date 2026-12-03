@@ -33,6 +33,14 @@ export interface PlanReport {
   checks: Check[];
   not_checked: { item: string; reason: string }[];
   notes?: string[];
+  /** Present for a completed check; used to ask for its summary. */
+  report_id?: string;
+}
+
+export interface ReadReply {
+  ok: boolean;
+  message?: string;
+  fields?: { area: string | null; date: string | null; start: string | null; end: string | null; notes: string[] };
 }
 
 const SINGAPORE = "Asia/Singapore";
