@@ -58,6 +58,7 @@ export default function OverviewPage() {
 
 
   const [chatOpen, setChatOpen] = useState(false);
+  const [failedLoads, setFailedLoads] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<
     Array<{ role: "user" | "assistant"; text: string }>
@@ -78,6 +79,7 @@ export default function OverviewPage() {
       setOverviewError(null);
     } else {
       const reason = overviewResult.reason;
+      setFailedLoads((n) => n + 1);
       setOverviewError(
         reason instanceof ApiError
           ? `API error ${reason.status}`
@@ -100,6 +102,18 @@ export default function OverviewPage() {
       cancelled = true;
     };
   }, [load]);
+
+  // A failed load (for example while the backend is still starting) is tried
+  // again a few times, so the page recovers without a manual refresh.
+  const failures = useRef(0);
+  useEffect(() => {
+    if (!overviewError || failures.current >= 10) return;
+    const timer = setTimeout(() => {
+      failures.current += 1;
+      void load();
+    }, 8_000);
+    return () => clearTimeout(timer);
+  }, [overviewError, failedLoads, load]);
 
   // Slow sources can miss the first summary's time budget while still loading
   // in the background, so read once more when a card came back empty.
