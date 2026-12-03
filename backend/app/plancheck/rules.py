@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.app.plancheck import geo
+from backend.app.plancheck.sources import SPOT_STATION_M
 from backend.app.plancheck.areas import display_name, regions_for
 from backend.app.plancheck.models import SG, EventPlan
 
@@ -305,6 +306,62 @@ def check_traffic(plan: EventPlan, now: datetime, source: Dict[str, Any]) -> Dic
     return _check("traffic", title, "watch" if soon else "context", "current", summary, inside[:5], "LTA traffic incidents", as_of)
 
 
+# --------------------------------------------------------------------------- picked spot
+
+SPOT_INCIDENT_M = 1000
+
+
+def check_spot(plan: EventPlan, now: datetime, source: Dict[str, Any], traffic: Dict[str, Any]) -> Dict[str, Any]:
+    title = "Near your spot"
+    if not source.get("ok"):
+        return _unavailable("spot", title, "current", f"{source.get('error')} Nothing near your spot could be listed.")
+    data = source["data"]
+    details = [f"{s['name']} station, about {s['metres']} m" for s in data["stations"][:5]]
+    stops = data.get("bus_stops")
+    details += [f"Bus stop {s['name']}, about {s['metres']} m" for s in (stops or [])[:5]]
+    parts = [f"MRT or LRT stations within {SPOT_STATION_M} m: {len(data['stations'])}."]
+    parts.append("The stored bus stop list could not be read." if stops is None else f"Bus stops within 300 m: {len(stops)}.")
+    close: List[str] = []
+    if not traffic.get("ok"):
+        parts.append("Traffic incidents near the spot could not be checked.")
+    else:
+        for incident in traffic["data"].get("incidents") or []:
+            at = incident.get("coordinates") or {}
+            if at.get("lat") is None or at.get("lon") is None:
+                continue
+            metres = geo.metres_between(plan.lon, plan.lat, at["lon"], at["lat"])
+            if metres <= SPOT_INCIDENT_M:
+                close.append(f"{incident.get('message') or incident.get('type') or 'Incident'} (about {round(metres)} m)")
+        parts.append(f"Traffic incidents listed within 1 km right now: {len(close)}.")
+    parts.append("Distances are straight lines, not walking routes.")
+    status = "watch" if close and _soon(plan, now) else "context"
+    return _check("spot", title, status, "current", " ".join(parts), details + close[:5],
+                  "Station positions: OpenStreetMap. Bus stops: stored LTA list. Incidents: LTA.")
+
+
+# --------------------------------------------------------------------------- other times
+
+def other_times(plan: EventPlan, now: datetime, source: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Forecast blocks in the next 24 hours with no rain for the area's regions.
+
+    A block only counts if enough of it is still ahead to hold an event of the same length.
+    """
+    if not source.get("ok"):
+        return []
+    length = plan.ends_at - plan.starts_at
+    horizon = now + timedelta(hours=MAX_HOURS_AHEAD)
+    found = []
+    for period in source["data"].get("periods") or []:
+        start, end = _dt(period["time_period_start"]), _dt(period["time_period_end"])
+        if min(end, horizon) - max(start, now) < length:
+            continue
+        rows = [(period.get("regions") or {}).get(r) for r in regions_for(plan.area)]
+        known = [classify_forecast(row.get("forecast_code")) if row else None for row in rows]
+        if all(k is not None and k[0] < 2 for k in known):
+            found.append({"start": start.isoformat(), "end": end.isoformat(), "text": str(period.get("time_period_text"))})
+    return found
+
+
 # --------------------------------------------------------------------------- the whole report
 
 def not_checked(checks: List[Dict[str, Any]]) -> List[Dict[str, str]]:
@@ -343,9 +400,15 @@ def build_report(plan: EventPlan, now: datetime, sources: Dict[str, Dict[str, An
         check_air_quality(plan, now, sources["air"]),
         check_trains(plan, now, sources["trains"]),
     ]
+    if plan.lat is not None:
+        missing = {"ok": False, "error": "Places near your spot were not fetched."}
+        checks.insert(1, check_spot(plan, now, sources.get("spot", missing), sources["traffic"]))
     regions = regions_for(plan.area)
+    rain = checks[0]["status"] == "watch"
     return {
         "outcome": "checked",
+        # None when no rain was flagged, so there is no reason to suggest another time.
+        "other_times": other_times(plan, now, sources["weather"]) if rain else None,
         "generated_at": now.isoformat(),
         "plan": {
             "area": display_name(plan.area),
@@ -353,6 +416,8 @@ def build_report(plan: EventPlan, now: datetime, sources: Dict[str, Dict[str, An
             "start": plan.start.strftime("%H:%M"),
             "end": plan.end.strftime("%H:%M"),
             "setting": plan.setting,
+            "lat": plan.lat,
+            "lon": plan.lon,
             "forecast_regions": [r.title() for r in regions],
         },
         "overall": overall(checks),

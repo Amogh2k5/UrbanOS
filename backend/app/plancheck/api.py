@@ -9,12 +9,12 @@ import threading
 import uuid
 from collections import OrderedDict
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.app.plancheck import assist
+from backend.app.plancheck import assist, geo
 from backend.app.plancheck.areas import PLANNING_AREAS, display_name
 from backend.app.plancheck.graph import run_plan_check
 from backend.app.plancheck.models import SG, EventPlan
@@ -31,6 +31,8 @@ class PlanText(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str = Field(min_length=3, max_length=assist.MAX_TEXT)
+    #: The plan being changed, for a follow-up such as "what about 8 pm instead?".
+    previous: Optional[EventPlan] = None
 
 
 def _remember(report: Dict[str, Any]) -> str:
@@ -47,6 +49,12 @@ def get_areas() -> Dict[str, Any]:
     return {"areas": [display_name(a) for a in PLANNING_AREAS]}
 
 
+@router.get("/area-at")
+def get_area_at(lat: float, lon: float) -> Dict[str, Any]:
+    area = geo.area_at(lon, lat)
+    return {"area": display_name(area) if area else None}
+
+
 # A plain ``def`` so FastAPI runs it in a worker thread: the checks call other services.
 @router.post("/check")
 def check_plan(plan: EventPlan) -> Dict[str, Any]:
@@ -60,7 +68,7 @@ def check_plan(plan: EventPlan) -> Dict[str, Any]:
 
 @router.post("/read")
 async def read_typed_plan(body: PlanText) -> Dict[str, Any]:
-    return await assist.read_plan(body.text, datetime.now(SG))
+    return await assist.read_plan(body.text, datetime.now(SG), body.previous)
 
 
 @router.get("/summary/{report_id}")

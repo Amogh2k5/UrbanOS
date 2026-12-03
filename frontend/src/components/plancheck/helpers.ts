@@ -11,6 +11,8 @@ export interface PlanForm {
   end: string;
 }
 
+export interface Spot { lat: number; lon: number }
+
 export type CheckStatus = "watch" | "ok" | "context" | "unavailable";
 
 export interface Check {
@@ -28,7 +30,9 @@ export interface PlanReport {
   outcome: "checked" | "too_far" | "past";
   message?: string;
   generated_at: string;
-  plan: { area: string; date: string; start: string; end: string; forecast_regions?: string[] };
+  plan: { area: string; date: string; start: string; end: string; forecast_regions?: string[]; lat?: number | null; lon?: number | null };
+  /** Forecast blocks with no rain; null when no rain was flagged. */
+  other_times?: { start: string; end: string; text: string }[] | null;
   overall?: { level: "watch" | "no_flags" | "incomplete"; headline: string };
   checks: Check[];
   not_checked: { item: string; reason: string }[];
@@ -40,7 +44,7 @@ export interface PlanReport {
 export interface ReadReply {
   ok: boolean;
   message?: string;
-  fields?: { area: string | null; date: string | null; start: string | null; end: string | null; notes: string[] };
+  fields?: { area: string | null; date: string | null; start: string | null; end: string | null; notes: string[]; lat?: number | null; lon?: number | null };
 }
 
 const SINGAPORE = "Asia/Singapore";

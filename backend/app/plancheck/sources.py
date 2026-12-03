@@ -155,6 +155,35 @@ def fetch_nearby_transit(area: str) -> Source:
     return _safe("Nearby transport", call)
 
 
+#: How far from a picked spot things are listed, in metres (straight line).
+SPOT_STATION_M = 800
+SPOT_BUS_M = 300
+
+
+def fetch_spot(lat: float, lon: float) -> Source:
+    """Stations and stored bus stops close to a picked spot."""
+    from backend.app.plancheck import geo
+
+    def call() -> Dict[str, Any]:
+        near = []
+        for station in geo.stations():
+            metres = geo.metres_between(lon, lat, *station["at"])
+            if metres <= SPOT_STATION_M:
+                near.append({"name": station["name"], "metres": round(metres)})
+        data: Dict[str, Any] = {"stations": sorted(near, key=lambda s: s["metres"]), "bus_stops": None}
+        try:
+            from backend.app.mobility.transit.data import TransitDataStore
+            pad = 0.004  # a little over SPOT_BUS_M in degrees
+            stops = TransitDataStore().get_bus_stops_in_box(lat - pad, lat + pad, lon - pad, lon + pad, limit=500)
+            close = sorted((geo.metres_between(lon, lat, s.longitude, s.latitude), s.description) for s in stops)
+            data["bus_stops"] = [{"name": n, "metres": round(m)} for m, n in close if m <= SPOT_BUS_M]
+        except Exception as exc:
+            log.warning("Plan Check spot bus lookup failed: %s", type(exc).__name__)
+        return data
+
+    return _safe("Places near your spot", call)
+
+
 def fetch_all(area: str) -> Dict[str, Source]:
     return {
         "weather": fetch_weather(),

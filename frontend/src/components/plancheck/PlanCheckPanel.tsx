@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { X } from "lucide-react";
 import {
   API_BASE, addDays, describeFailure, describeWhen, groupChecks, singaporeToday, validatePlan,
-  type PlanForm, type PlanReport, type ReadReply,
+  type PlanForm, type PlanReport, type ReadReply, type Spot,
 } from "./helpers";
+
+// Loaded only when asked for, and only in the browser.
+const VenueMap = dynamic(() => import("./VenueMap"), { ssr: false, loading: () => <p className="text-xs text-white/60">Loading the map…</p> });
 
 type View = "form" | "loading" | "results";
 
@@ -30,6 +34,9 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
   const [text, setText] = useState("");
   const [reading, setReading] = useState(false);
   const [readNotes, setReadNotes] = useState<string[]>([]);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [spotNote, setSpotNote] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
   const areas = areaReply?.areas ?? null;
@@ -66,6 +73,55 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
   const update = (key: keyof PlanForm) => (event: { target: { value: string } }) =>
     setForm((was) => ({ ...was, [key]: event.target.value }));
 
+  // The picked spot decides the area, so the two can never disagree.
+  const pick = async (next: Spot) => {
+    setSpotNote("Finding the area…");
+    try {
+      const response = await fetch(`${API_BASE}/api/plan-check/area-at?lat=${next.lat}&lon=${next.lon}`);
+      if (!response.ok) throw new Error("bad status");
+      const { area } = (await response.json()) as { area: string | null };
+      if (!area) {
+        setSpotNote("That spot is not inside a planning area. Pick another.");
+        return;
+      }
+      setSpot(next);
+      setForm((was) => ({ ...was, area }));
+      setSpotNote(`Spot picked in ${area}.`);
+    } catch {
+      setSpotNote("The spot could not be checked. Try again.");
+    }
+  };
+
+  const clearSpot = () => { setSpot(null); setSpotNote(null); };
+
+  // A follow-up changes the last plan, then shows the form to confirm.
+  const followUp = async (words: string): Promise<string | null> => {
+    if (!report) return null;
+    const { area, date: day, start, end, lat, lon } = report.plan;
+    const previous = { area, date: day, start, end, ...(lat != null && lon != null ? { lat, lon } : {}) };
+    try {
+      const response = await fetch(`${API_BASE}/api/plan-check/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: words, previous }),
+      });
+      if (!response.ok) throw new Error("bad status");
+      const body = (await response.json()) as ReadReply;
+      const fields = body.fields;
+      if (!body.ok || !fields) return body.message ?? "That could not be read.";
+      setForm({ area: fields.area ?? "", date: fields.date ?? "", start: fields.start ?? "", end: fields.end ?? "" });
+      setSpot(fields.lat != null && fields.lon != null ? { lat: fields.lat, lon: fields.lon } : null);
+      setSpotNote(null);
+      setText(words);
+      setReadNotes(["Check the changed plan below, then press Check my plan.", ...fields.notes]);
+      setProblem(null);
+      setView("form");
+      return null;
+    } catch {
+      return "That could not be read. Use Edit plan instead.";
+    }
+  };
+
   // The AI only fills the form. The user checks it and runs the check themselves.
   const read = async () => {
     setReading(true);
@@ -86,6 +142,7 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
       }
       // Replace every field, so nothing from an earlier plan is left behind.
       setForm({ area: fields.area ?? "", date: fields.date ?? "", start: fields.start ?? "", end: fields.end ?? "" });
+      clearSpot();
       setReadNotes(["Check what was filled in below, then press Check my plan.", ...fields.notes]);
     } catch {
       setReadNotes(["That could not be read. Fill in the form below instead."]);
@@ -104,7 +161,7 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
       const response = await fetch(`${API_BASE}/api/plan-check/check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ area: form.area, date, start: form.start, end: form.end }),
+        body: JSON.stringify({ area: form.area, date, start: form.start, end: form.end, ...(spot ?? {}) }),
       });
       status = response.status;
       const body = await response.json().catch(() => null);
@@ -175,7 +232,7 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
               aria-describedby={problem ? "plancheck-problem" : undefined}
             >
               An outdoor event in{" "}
-              <select ref={firstField} aria-label="Area" value={form.area} onChange={update("area")} disabled={!areas} className={`${field} max-w-[14rem]`}>
+              <select ref={firstField} aria-label="Area" value={form.area} onChange={(event) => { clearSpot(); update("area")(event); }} disabled={!areas} className={`${field} max-w-[14rem]`}>
                 <option value="" className="bg-card text-white">{areas ? "choose an area" : "loading areas…"}</option>
                 {(areas ?? []).map((name) => <option key={name} value={name} className="bg-card text-white">{name}</option>)}
               </select>
@@ -184,6 +241,14 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
               <br />
               from <input type="time" aria-label="Start time" value={form.start} onChange={update("start")} className={field} />
               {" "}to <input type="time" aria-label="End time" value={form.end} onChange={update("end")} className={field} />
+              <div className="mt-2 font-sans text-[13px] font-normal leading-5">
+                <button type="button" onClick={() => setMapOpen((was) => !was)} className="underline underline-offset-4">
+                  {mapOpen ? "Hide the map" : "Pick the exact spot on a map (optional)"}
+                </button>
+                {mapOpen && <div className="mt-2"><VenueMap spot={spot} onPick={(next) => void pick(next)} /></div>}
+                {spotNote && <p role="status" className="mt-1 text-white/80">{spotNote}</p>}
+                {spot && <button type="button" onClick={clearSpot} className="mt-1 underline underline-offset-4">Remove the spot</button>}
+              </div>
               <button
                 type="submit"
                 disabled={view === "loading" || !areas}
@@ -206,7 +271,7 @@ export default function PlanCheckPanel({ open, onClose, now = () => new Date() }
           </div>
         )}
 
-        {view === "results" && report && <Results report={report} onEdit={() => setView("form")} onNew={() => { setReport(null); setForm({ area: "", date: today, start: "", end: "" }); setText(""); setReadNotes([]); setProblem(null); setView("form"); }} />}
+        {view === "results" && report && <Results report={report} onFollowUp={followUp} onEdit={() => setView("form")} onNew={() => { setReport(null); setForm({ area: "", date: today, start: "", end: "" }); setText(""); setReadNotes([]); clearSpot(); setMapOpen(false); setProblem(null); setView("form"); }} />}
       </div>
     </div>
   );
@@ -245,7 +310,39 @@ function Summary({ reportId }: { reportId: string }) {
   );
 }
 
-function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => void; onNew: () => void }) {
+function FollowUp({ onAsk }: { onAsk: (words: string) => Promise<string | null> }) {
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const ask = async () => {
+    if (words.trim().length < 3) return;
+    setBusy(true);
+    setMessage(await onAsk(words.trim()));
+    setBusy(false);
+  };
+
+  return (
+    <form className="mt-6" onSubmit={(event) => { event.preventDefault(); void ask(); }}>
+      <div className="flex gap-2">
+        <input
+          aria-label="Ask for a change"
+          value={words}
+          maxLength={300}
+          onChange={(event) => setWords(event.target.value)}
+          placeholder="What about 8 pm instead?"
+          className="min-w-0 flex-1 rounded-full border border-white/30 bg-transparent px-3 py-1.5 text-[13.5px] text-white placeholder:text-white/50 focus:border-primary focus:outline-none"
+        />
+        <button type="submit" disabled={busy || words.trim().length < 3} className="rounded-full border border-white/40 px-4 text-[13px] font-semibold disabled:opacity-50">
+          {busy ? "Reading…" : "Change"}
+        </button>
+      </div>
+      {message && <p role="status" className={`mt-2 text-[12.5px] ${WATCH}`}>{message}</p>}
+    </form>
+  );
+}
+
+function Results({ report, onEdit, onNew, onFollowUp }: { report: PlanReport; onEdit: () => void; onNew: () => void; onFollowUp: (words: string) => Promise<string | null> }) {
   const actions = (
     <div className="mt-6 flex justify-center gap-6 text-[13px]">
       <button type="button" onClick={onEdit} className="underline underline-offset-4 hover:text-[#c6e75a]">Edit plan</button>
@@ -267,8 +364,10 @@ function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => 
   const groups = groupChecks(report.checks);
   const weather = report.checks.find((c) => c.id === "weather");
   const transit = report.checks.find((c) => c.id === "transit");
-  const otherWatch = groups.watch.filter((c) => c.id !== "weather" && c.id !== "transit");
-  const context = [...groups.context, ...groups.ok].filter((c) => c.id !== "weather" && c.id !== "transit");
+  const spotCheck = report.checks.find((c) => c.id === "spot");
+  const own = ["weather", "transit", "spot"];
+  const otherWatch = groups.watch.filter((c) => !own.includes(c.id));
+  const context = [...groups.context, ...groups.ok].filter((c) => !own.includes(c.id));
   const headlineColor = report.overall.level === "watch" ? WATCH_STRONG : "!text-white";
 
   return (
@@ -286,8 +385,33 @@ function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => 
               {weather.details.map((line) => <li key={line}>{line}</li>)}
             </ul>
           )}
-          {weather.source && <p className="mt-2 text-xs text-white/60">{weather.source}{weather.as_of ? `, issued ${new Date(weather.as_of).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""}. It covers a whole region, not your exact venue.</p>}
+          {weather.source && <p className="mt-2 text-xs text-white/60">{weather.as_of ? `Forecast issued ${new Date(weather.as_of).toLocaleString("en-SG", { timeZone: "Asia/Singapore", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. ` : ""}It covers a whole region, not your exact venue.</p>}
         </div>
+      )}
+
+      {report.other_times && (
+        <section className="mt-6">
+          <h4 className="mb-1 font-heading text-sm font-semibold !text-[#c6e75a]">Other times</h4>
+          {report.other_times.length === 0 ? (
+            <p className="text-[13.5px]">No forecast block in the next 24 hours that fits your event is without rain.</p>
+          ) : (
+            <>
+              <p className="text-[13.5px]">No rain is forecast in:</p>
+              <ul className="mt-1 list-disc pl-5 text-[13px]">{report.other_times.map((t) => <li key={t.start}>{t.text}</li>)}</ul>
+              <p className="mt-1 text-xs text-white/60">Only the part of a block within the next 24 hours can be checked.</p>
+            </>
+          )}
+        </section>
+      )}
+
+      {spotCheck && (
+        <section className="mt-6">
+          <h4 className={`mb-1 font-heading text-sm font-semibold ${spotCheck.status === "watch" ? WATCH_STRONG : "!text-[#c6e75a]"}`}>{spotCheck.title}</h4>
+          <p className="text-[13.5px]">{spotCheck.summary}</p>
+          {spotCheck.details.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 text-[12.5px] text-white/70">{spotCheck.details.map((line) => <li key={line}>{line}</li>)}</ul>
+          )}
+        </section>
       )}
 
       {transit && (
@@ -304,7 +428,6 @@ function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => 
               {transit.details.map((line) => <li key={line}>{line}</li>)}
             </ul>
           )}
-          {transit.source && <p className="mt-2 text-xs text-white/60">{transit.source}</p>}
         </section>
       )}
 
@@ -353,6 +476,7 @@ function Results({ report, onEdit, onNew }: { report: PlanReport; onEdit: () => 
       {report.notes && report.notes.length > 0 && (
         <ul className="mt-6 space-y-1 text-xs leading-5 text-white/60">{report.notes.map((note) => <li key={note}>{note}</li>)}</ul>
       )}
+      <FollowUp onAsk={onFollowUp} />
       {actions}
     </div>
   );

@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from backend.app.ai.service import get_ai_service
 from backend.app.plancheck.areas import PLANNING_AREAS, display_name, normalise_area
+from backend.app.plancheck.models import EventPlan
 
 log = logging.getLogger(__name__)
 
@@ -119,7 +120,47 @@ def clean_fields(text: str, raw: Dict[str, Any]) -> Dict[str, Any]:
     return {"area": area, "date": day.isoformat() if day else None, "start": start, "end": end, "notes": notes}
 
 
-async def read_plan(text: str, now: datetime) -> Dict[str, Any]:
+_DAY_WORDS = re.compile(
+    r"\b(today|tonight|tomorrow|tmr|tmrw|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|"
+    r"jan\w*|feb\w*|mar(ch)?|apr\w*|may \d|june?|july?|aug\w*|sept?\w*|oct\w*|nov\w*|dec\w*|\d{1,2}(st|nd|rd|th))\b|\d{1,2}/\d{1,2}",
+    re.IGNORECASE,
+)
+
+
+def follow_up_fields(text: str, raw: Dict[str, Any], previous: EventPlan) -> Optional[Dict[str, Any]]:
+    """Apply only what the follow-up changes to the previous plan. None if nothing changes."""
+    notes: List[str] = []
+    old_start, old_end = previous.start.strftime("%H:%M"), previous.end.strftime("%H:%M")
+    area = previous.area
+    named = areas_in(text)
+    if len(named) == 1:
+        area = named[0]
+    elif len(named) > 1:
+        notes.append("More than one area was named, so the area was not changed.")
+    # A date is only taken when the words mention one, so the model cannot move the day.
+    day = (_date(raw.get("date")) if _DAY_WORDS.search(text) else None) or previous.date
+    start = _time(raw.get("start")) or old_start
+    end = _time(raw.get("end"))
+    if end is None and start != old_start:
+        length = previous.ends_at - previous.starts_at
+        moved = datetime.combine(day, datetime.strptime(start, "%H:%M").time()) + length
+        if moved.date() == day:
+            end = moved.strftime("%H:%M")
+            notes.append("The end time was moved to keep the same length.")
+        else:
+            notes.append("Keeping the same length would pass midnight, so choose an end time.")
+    elif end is None:
+        end = old_end
+    if (area, day, start, end) == (previous.area, previous.date, old_start, old_end) and not notes:
+        return None
+    same_area = area == previous.area
+    if not same_area and previous.lat is not None:
+        notes.append("The area changed, so the spot on the map was removed.")
+    return {"area": display_name(area), "date": day.isoformat(), "start": start, "end": end,
+            "lat": previous.lat if same_area else None, "lon": previous.lon if same_area else None, "notes": notes}
+
+
+async def read_plan(text: str, now: datetime, previous: Optional[EventPlan] = None) -> Dict[str, Any]:
     service = get_ai_service()
     unavailable = {"ok": False, "message": "The AI reader is not available right now. Fill in the form below instead."}
     if not service.is_available():
@@ -133,7 +174,12 @@ async def read_plan(text: str, now: datetime) -> Dict[str, Any]:
     raw = _json_object(await service._generate(prompt, structured=False, system=_READER_SYSTEM))
     if raw is None:
         return {**unavailable, "message": "The AI reader could not read that. Fill in the form below instead."}
-    return {"ok": True, "fields": clean_fields(text, raw)}
+    if previous is None:
+        return {"ok": True, "fields": clean_fields(text, raw)}
+    fields = follow_up_fields(text, raw, previous)
+    if fields is None:
+        return {"ok": False, "message": "No change was understood. Try something like \"what about 8 pm instead?\""}
+    return {"ok": True, "fields": fields}
 
 
 def _evidence(report: Dict[str, Any]) -> str:

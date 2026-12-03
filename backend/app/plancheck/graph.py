@@ -39,7 +39,8 @@ def _after_window(state: PlanCheckState) -> str:
 def gather_data(state: PlanCheckState) -> Dict[str, Any]:
     # The sources are independent, so fetch them at the same time. Looked up by
     # name each call so a test can replace a source.
-    area = state["plan"].area
+    plan = state["plan"]
+    area = plan.area
     sources.preload()
     fetchers = {
         "weather": sources.fetch_weather, "air": sources.fetch_air_quality,
@@ -47,6 +48,8 @@ def gather_data(state: PlanCheckState) -> Dict[str, Any]:
         "traffic": sources.fetch_traffic_incidents,
         "transit": lambda: sources.fetch_nearby_transit(area),
     }
+    if plan.lat is not None:
+        fetchers["spot"] = lambda: sources.fetch_spot(plan.lat, plan.lon)
     with ThreadPoolExecutor(max_workers=len(fetchers)) as pool:
         futures = {name: pool.submit(call) for name, call in fetchers.items()}
         return {"data": {name: future.result() for name, future in futures.items()}}

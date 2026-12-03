@@ -98,3 +98,14 @@ def point_in_area(area: str, latitude: Optional[float], longitude: Optional[floa
     if latitude is None or longitude is None:
         return False
     return contains(area, longitude, latitude)
+
+
+def area_at(lon: float, lat: float) -> Optional[str]:
+    """The planning area containing a point, or None when it is in none."""
+    return next((name for name in known_areas() if contains(name, lon, lat)), None)
+
+
+def metres_between(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
+    """Straight-line distance. Accurate enough across Singapore."""
+    k = 111_320 * math.cos(math.radians(lat1))
+    return math.hypot((lon2 - lon1) * k, (lat2 - lat1) * 111_320)
