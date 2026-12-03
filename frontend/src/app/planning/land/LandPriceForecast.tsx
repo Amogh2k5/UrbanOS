@@ -3,6 +3,7 @@
 import { AlertTriangle, Info, TrendingUp } from "lucide-react";
 import type { LandPriceForecastEvaluation, LandPriceForecastSection } from "@/services/api";
 import { DATA_KIND_STYLE } from "./landConstants";
+import Details from "@/components/common/Details";
 
 function fmtPerGfa(v?: number | null): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
@@ -101,9 +102,9 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
             : "The price-forecast section is unavailable; no baseline estimate can be shown."}
           {section && section.limitations.length > 0 && (
             <div className="mt-3 space-y-1">
-              {section.limitations.slice(0, 3).map((l) => (
+              {section.limitations.length > 0 && <Details>{section.limitations.slice(0, 3).map((l) => (
                 <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-              ))}
+              ))}</Details>}
             </div>
           )}
         </div>
@@ -226,9 +227,9 @@ export default function LandPriceForecast({ section }: { section: LandPriceForec
           </div>
 
           <div className="mt-3 space-y-1">
-            {section!.limitations.map((l) => (
+            {section!.limitations.length > 0 && <Details>{section!.limitations.map((l) => (
               <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-            ))}
+            ))}</Details>}
           </div>
         </>
       )}

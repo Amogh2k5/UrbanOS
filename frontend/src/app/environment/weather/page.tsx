@@ -147,7 +147,6 @@ export default function WeatherPage() {
                   <div className="text-center">
                     <div className="text-green-500/80 mb-2 flex justify-center"><AlertTriangle size={32} /></div>
                     <div className="text-slate-500 font-mono">No active weather alerts</div>
-                    <div className="text-xs text-slate-600 mt-2">API reports normal conditions</div>
                   </div>
                 </div>
               </div>
@@ -247,9 +246,6 @@ export default function WeatherPage() {
                     <div className="text-lg font-semibold text-white text-center">
                       {data.general.forecast_text || 'Unknown'}
                     </div>
-                    <div className="text-[10px] text-white/90 uppercase tracking-widest mt-1 text-center">
-                      Code: {data.general.forecast_code || '—'}
-                    </div>
                   </div>
 
                   <div className={`${domainCardClass("weather", "p-4 rounded-lg")}`}>
@@ -281,9 +277,6 @@ export default function WeatherPage() {
                   <Map size={18} />
                   <span>Regional Conditions</span>
                 </h3>
-                <span className="text-xs text-slate-500 font-mono italic">
-                  Note: Regional precision limited to weather descriptors (provided by API)
-                </span>
               </div>
               
               {data.regions && Object.keys(data.regions).length > 0 ? (

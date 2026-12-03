@@ -301,7 +301,7 @@ def assess_risk(state: FloodAgentState) -> FloodAgentState:
                 risk_score += 0.1
                 risk_factors.append(f"Widespread rainfall: {stations_rain}/{stations_total} stations with rain")
             
-            risk_factors.append(f"Singapore: peak_5m={max_5m:.1f}mm, stations_wet={stations_rain}/{stations_total}")
+            risk_factors.append(f"Singapore: peak 5-minute rainfall {max_5m:.1f} mm; rain at {stations_rain} of {stations_total} stations")
         else:
             risk_factors.append("Singapore rainfall: UNAVAILABLE (offline or API error)")
         
@@ -334,7 +334,7 @@ def assess_risk(state: FloodAgentState) -> FloodAgentState:
                 risk_score += SUMATRA_SQUALL_WEIGHT * 0.3
                 risk_factors.append(f"Sumatra squall signature: {squall_groups} groups with rain (weight: {SUMATRA_SQUALL_WEIGHT})")
             
-            risk_factors.append(f"Sumatra: max_rain={max_rain:.1f}mm, rain_groups={sum(1 for g in su_snapshot.groups.values() if g.has_rain)}")
+            risk_factors.append(f"Sumatra: highest rainfall {max_rain:.1f} mm")
         else:
             su_snapshot = state.sumatra_rainfall
             err_msg = getattr(su_snapshot, 'error', 'no data') if su_snapshot else 'no data'

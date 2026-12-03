@@ -21,6 +21,7 @@ import {
   type WaterIndicator,
   type WaterReport,
 } from "@/services/api";
+import Details from "@/components/common/Details";
 
 const KIND_STYLE: Record<WaterDataKind, { label: string; cls: string }> = {
   live: { label: "LIVE", cls: "text-green-800 bg-green-500/10 border-green-500/30" },
@@ -225,7 +226,6 @@ export default function WaterPage() {
             <div className="slate-card mb-5 glass-panel p-3 rounded-xl border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center gap-x-5 gap-y-2">
               <span>Report generated {fmtTime(report.generated_at)}</span>
               <span>Confidence: <strong className="text-slate-700">{report.confidence}</strong></span>
-              <span className="text-slate-600">ML: not used</span>
               <span className="flex items-center gap-1.5 ml-auto">
                 <KindBadge kind="live" /><KindBadge kind="latest_available" /><KindBadge kind="historical" /><KindBadge kind="forecast" />
               </span>
@@ -255,7 +255,7 @@ export default function WaterPage() {
 
             {/* ------------------------------------------------------ SUPPLY */}
             <Section id="supply" title="WATER SUPPLY" icon={<Droplets size={16} className="text-primary" />} kind={report.supply.data_kind}>
-              <Notice tone="warn">{report.supply.reservoir_storage_note} The figures below are annual water <em>sales</em>, not storage or live availability.</Notice>
+              <Notice tone="warn">Reservoir storage levels are not available. The figures below are annual water <em>sales</em>, not storage or live availability.<Details>{report.supply.reservoir_storage_note}</Details></Notice>
               <div className="lime-lead grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 {report.supply.indicators.length === 0 && <Card><div className="text-sm text-slate-600">Supply indicators unavailable.</div></Card>}
                 {report.supply.indicators.map((i) => <IndicatorCard key={i.key} ind={i} fallbackLabel={i.label} />)}
@@ -264,10 +264,10 @@ export default function WaterPage() {
                 <Card className="mt-4" tint>
                   <div className="text-[10px] font-bold tracking-[0.16em] text-white/90">NEWATER SHARE OF WATER SALES</div>
                   <div className="text-2xl font-mono font-bold text-white mt-2">{fmtNum(report.supply.newater_share_of_water_sales_pct)}%</div>
-                  <div className="text-[10px] text-white/90 mt-1">Derived from annual sales volumes — not a share of total supply or demand. {report.newater.limitations.find((l) => l.includes("industrial")) ?? ""}</div>
+                  <div className="text-[10px] text-white/90 mt-1">Derived from annual sales volumes — not a share of total supply or demand.<Details>{report.newater.limitations.find((l) => l.includes("industrial")) ?? ""}</Details></div>
                 </Card>
               )}
-              {report.supply.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600 mt-2">{l}</div>)}
+              {report.supply.limitations.length > 0 && <Details>{report.supply.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600 mt-2">{l}</div>)}</Details>}
             </Section>
 
             {/* ------------------------------------------------------- DRAIN */}
@@ -321,7 +321,7 @@ export default function WaterPage() {
                 </Card>
               </div>
               <div className="mt-3 space-y-1">
-                {report.drain.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600">{l}</div>)}
+                {report.drain.limitations.length > 0 && <Details>{report.drain.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600">{l}</div>)}</Details>}
                 {report.drain.invalid_sensor_records > 0 && (
                   <div className="text-[11px] text-slate-600">{report.drain.invalid_sensor_records} sensor record(s) with invalid coordinates were excluded.</div>
                 )}
@@ -364,8 +364,7 @@ export default function WaterPage() {
                     <KindBadge kind={report.newater.data_kind} />
                   </div>
                   {report.newater.series.length > 0 ? <LineChart series={report.newater.series} colors={["#4ade80"]} /> : <div className="text-xs text-slate-600 py-8 text-center">Unavailable.</div>}
-                  <div className="text-[11px] text-slate-500 mt-2">{report.newater.long_run_source_note}</div>
-                  {report.newater.limitations.slice(0, 1).map((l) => <div key={l} className="text-[11px] text-slate-600 mt-1">{l}</div>)}
+                  {report.newater.limitations.length > 0 && <Details>{report.newater.limitations.slice(0, 1).map((l) => <div key={l} className="text-[11px] text-slate-600 mt-1">{l}</div>)}</Details>}
                 </Card>
                 <Card>
                   <div className="flex items-center justify-between mb-2">
@@ -379,7 +378,7 @@ export default function WaterPage() {
                 </Card>
               </div>
               <div className="mt-3 space-y-1">
-                {report.usage.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600">{l}</div>)}
+                {report.usage.limitations.length > 0 && <Details>{report.usage.limitations.map((l) => <div key={l} className="text-[11px] text-slate-600">{l}</div>)}</Details>}
               </div>
             </Section>
 
@@ -408,7 +407,7 @@ export default function WaterPage() {
                       ))}
                     </tbody>
                   </table>
-                  <div className="text-[10px] text-slate-600 mt-3">{report.quality.other_parameter_count} further parameters are in the PUB dataset. {report.quality.limit_source}</div>
+                  <div className="text-[10px] text-slate-600 mt-3">{report.quality.other_parameter_count} further parameters are not shown.</div>
                 </Card>
               )}
             </Section>

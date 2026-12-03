@@ -18,6 +18,7 @@ import {
   type WasteMapFeature,
   type WasteReport,
 } from "@/services/api";
+import Details from "@/components/common/Details";
 
 // maplibre touches `window`; load the map client-side only.
 const WasteMap = dynamic(() => import("./WasteMap"), {
@@ -261,7 +262,6 @@ export default function WastePage() {
               <span>Report generated {fmtTime(report.generated_at)}</span>
               <span>Statistics year: <strong className="text-slate-800">{g?.latest_year ?? "—"}</strong></span>
               <span>Confidence: <strong className="text-slate-800">{report.confidence}</strong></span>
-              <span className="text-slate-600">ML: not used (annual data)</span>
               <span className="flex items-center gap-1.5 ml-auto">
                 <KindBadge kind="latest_available" /><KindBadge kind="historical" /><KindBadge kind="reference" />
               </span>
@@ -351,7 +351,7 @@ export default function WastePage() {
                   <Panel>
                     <CategoryBars rows={report.categories.rows} />
                     {report.categories.limitations.length > 0 && (
-                      <div className="mt-3 text-[11px] text-slate-600 space-y-1">{report.categories.limitations.map((l) => <div key={l}>{l}</div>)}</div>
+                      <Details className="mt-3 text-[11px] text-slate-600">{report.categories.limitations.map((l) => <div key={l}>{l}</div>)}</Details>
                     )}
                   </Panel>
                 </Section>
@@ -362,7 +362,7 @@ export default function WastePage() {
                     {g.generated && g.recycled && g.disposed
                       ? <RecycledDisposedBars generated={g.generated} recycled={g.recycled} disposed={g.disposed} />
                       : <Unavailable>Recycled / disposed series unavailable.</Unavailable>}
-                    {g.limitations.length > 0 && <div className="mt-3 text-[11px] text-slate-600 space-y-1">{g.limitations.map((l) => <div key={l}>{l}</div>)}</div>}
+                    {g.limitations.length > 0 && <Details className="mt-3 text-[11px] text-slate-600">{g.limitations.map((l) => <div key={l}>{l}</div>)}</Details>}
                   </Panel>
                 </Section>
 
@@ -392,7 +392,7 @@ export default function WastePage() {
                               divisor={1e6} unitLabel="Mt" digits={2} label="Food waste generated, disposed and recycled per year"
                             />
                           )}
-                          {report.food.limitations.length > 0 && <div className="mt-3 text-[11px] text-slate-600 space-y-1">{report.food.limitations.map((l) => <div key={l}>{l}</div>)}</div>}
+                          {report.food.limitations.length > 0 && <Details className="mt-3 text-[11px] text-slate-600">{report.food.limitations.map((l) => <div key={l}>{l}</div>)}</Details>}
                         </>
                       ) : <Unavailable>Food-waste data unavailable.</Unavailable>}
                     </Panel>
@@ -422,7 +422,7 @@ export default function WastePage() {
                               </div>
                             ))}
                           </div>
-                          {report.services.limitations.length > 0 && <div className="mt-3 text-[11px] text-slate-600 space-y-1">{report.services.limitations.map((l) => <div key={l}>{l}</div>)}</div>}
+                          {report.services.limitations.length > 0 && <Details className="mt-3 text-[11px] text-slate-600">{report.services.limitations.map((l) => <div key={l}>{l}</div>)}</Details>}
                         </>
                       ) : <Unavailable>Licensed-collector listing unavailable.</Unavailable>}
                     </Panel>

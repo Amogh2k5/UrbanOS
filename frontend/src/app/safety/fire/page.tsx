@@ -16,6 +16,7 @@ import {
 } from '@/services/api';
 import { domainCardClass } from '@/components/city/presentation';
 import { formatSingaporeDateTime } from '@/services/time';
+import Details from "@/components/common/Details";
 
 function formatDateTime(dateStr: string): string {
   if (!dateStr) return '--';
@@ -245,8 +246,7 @@ export default function FirePage() {
                 </div>
               )}
               {fireReport.limitations.length > 0 && (
-                <div>
-                  <div className="text-xs text-slate-500 mb-1">Limitations:</div>
+                <Details label="Limitations" className="text-slate-500">
                   <div className="text-sm text-slate-500 space-y-1">
                     {fireReport.limitations.map((limitation, idx) => (
                       <div key={idx} className="flex items-start gap-1 max-w-xl" title={limitation}>
@@ -255,7 +255,7 @@ export default function FirePage() {
                       </div>
                     ))}
                   </div>
-                </div>
+                </Details>
               )}
             </div>
           </div>

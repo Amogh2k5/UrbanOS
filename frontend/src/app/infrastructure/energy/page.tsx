@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, Sun, Zap, RefreshCw, AlertTriangle, Database } from "lucide-react";
 import { fetchEnergyReport } from "@/services/api";
 import { domainCardClass } from "@/components/city/presentation";
+import Details from "@/components/common/Details";
 
 type Report = {
   generated_at: string; status: string; summary: string; key_metrics: Record<string, unknown>;
@@ -64,9 +65,9 @@ export default function EnergyPage() {
     {error && <section className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800"><div className="flex items-center gap-2 font-semibold"><AlertTriangle size={18} /> Energy data unavailable</div><p className="mt-1 text-sm">{error}. Check that the UrbanOS backend is running, then refresh.</p></section>}
     {loading && !report && <section className={card}><p className="animate-pulse text-slate-500">Loading energy data…</p></section>}
     {report && <>
-      <section className={`rounded-2xl border p-4 ${report.status === "OK" ? "slate-card" : report.status === "PARTIAL" ? "border-amber-200 bg-amber-50" : "border-rose-200 bg-rose-50"}`}>
+      {report.status === "OK" ? <p className="text-xs text-slate-500">Report generated {new Date(report.generated_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })} · Historical/latest-available statistics, not live telemetry.</p> : <section className={`rounded-2xl border p-4 ${report.status === "OK" ? "slate-card" : report.status === "PARTIAL" ? "border-amber-200 bg-amber-50" : "border-rose-200 bg-rose-50"}`}>
         <div className="flex items-start gap-3"><Database size={20} className="mt-0.5 shrink-0" /><div><p className="font-semibold text-slate-900">Data status: {report.status}</p><p className="mt-1 text-sm text-slate-700">{report.summary}</p><p className="mt-2 text-xs text-slate-500">Report generated {new Date(report.generated_at).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })} · Historical/latest-available statistics, not live telemetry.</p></div></div>
-      </section>
+      </section>}
 
       <section className="lime-lead grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={<Activity size={19} />} label="Latest peak system demand" value={metrics.latest_peak_demand_mw == null ? "Unavailable" : `${fmt(metrics.latest_peak_demand_mw)} MW`} note={String(metrics.latest_peak_demand_period ?? "No period available")} />
@@ -104,11 +105,11 @@ export default function EnergyPage() {
         <div className={card}>
           <h2 className={heading}>Demand forecast</h2><p className={`${sub} mb-4`}>Forecast availability is gated by data quality and frequency.</p>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="font-semibold text-amber-950">Forecast not available</p><p className="mt-1 text-sm text-amber-900">{report.forecast?.reason ?? "No verified half-hourly system demand series is available to train and evaluate a model."}</p></div>
-          <p className="mt-4 text-sm text-slate-600">The public peak-demand dataset is monthly and ends in July 2021. Training a short-horizon model from it would produce unsupported predictions, so this dashboard does not invent a forecast.</p>
+          <Details className="mt-4 text-sm text-slate-600">The public peak-demand dataset is monthly and ends in July 2021. Training a short-horizon model from it would produce unsupported predictions, so this dashboard does not invent a forecast.</Details>
         </div>
       </section>
 
-      <section className="slate-card rounded-2xl border border-slate-200 bg-slate-50 p-5"><h2 className={heading}>Data limitations</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">{report.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></section>
+      <section className="slate-card rounded-2xl border border-slate-200 bg-slate-50 p-5"><h2 className={heading}>Data limitations</h2><Details className="mt-3 text-slate-600"><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">{report.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul></Details></section>
     </>}
   </main>;
 }

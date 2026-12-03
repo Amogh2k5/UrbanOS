@@ -26,6 +26,7 @@ import {
   type LandSourcesResponse,
   type LandUseResponse,
 } from "@/services/api";
+import Details from "@/components/common/Details";
 
 const LandMap = dynamic(() => import("./LandMap"), {
   ssr: false,
@@ -365,7 +366,6 @@ export default function LandPage() {
               <span>
                 Confidence: <strong className="text-slate-700">{overview?.confidence ?? "—"}</strong>
               </span>
-              <span className="text-slate-600">ML: not used</span>
             </div>
 
             {status !== "available" && (
@@ -447,7 +447,6 @@ export default function LandPage() {
                     <Card>
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="text-xs font-bold tracking-[0.18em] text-slate-600">COMPOSITION</h3>
-                        <span className="text-[10px] text-slate-600">{lu.source_layer}</span>
                       </div>
                       <GroupShareBar byGroup={lu.by_group} />
                     </Card>
@@ -530,9 +529,9 @@ export default function LandPage() {
                         </>
                       )}
                       <div className="mt-3 space-y-1">
-                        {lu.gpr.limitations.map((l) => (
+                        {lu.gpr.limitations.length > 0 && <Details>{lu.gpr.limitations.map((l) => (
                           <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-                        ))}
+                        ))}</Details>}
                       </div>
                     </Card>
 
@@ -551,9 +550,9 @@ export default function LandPage() {
                         </div>
                       </div>
                       <div className="mt-3 space-y-1">
-                        {lu.limitations.map((l) => (
+                        {lu.limitations.length > 0 && <Details>{lu.limitations.map((l) => (
                           <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-                        ))}
+                        ))}</Details>}
                       </div>
                     </Card>
                   </div>
@@ -691,9 +690,9 @@ export default function LandPage() {
                 </>
               )}
               <div className="mt-3 space-y-1">
-                {(pl?.limitations ?? []).map((l) => (
+                {(pl?.limitations ?? []).length > 0 && <Details>{(pl?.limitations ?? []).map((l) => (
                   <div key={l} className="text-[11px] text-slate-600">{l}</div>
-                ))}
+                ))}</Details>}
               </div>
             </Section>
 
@@ -704,7 +703,7 @@ export default function LandPage() {
               ) : (
                 <>
                   <div className="mb-4">
-                    <Notice tone="warn">{g.current_program_note}</Notice>
+                    <Details label="About these sales records" className="">{g.current_program_note}</Details>
                   </div>
                   <div className="grid gap-4 md:grid-cols-4 mb-4">
                     <Metric label="Sites recorded" value={g.site_count} kind="historical" />
@@ -809,11 +808,11 @@ export default function LandPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="text-[10px] text-slate-600 mt-3">{cad.ownership_note}</div>
+                      <Details className="mt-3 text-[10px] text-slate-600">{cad.ownership_note}</Details>
                       <div className="mt-2 space-y-1">
-                        {cad.limitations.map((l) => (
+                        {cad.limitations.length > 0 && <Details>{cad.limitations.map((l) => (
                           <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-                        ))}
+                        ))}</Details>}
                       </div>
                     </Card>
                   )}
@@ -841,15 +840,10 @@ export default function LandPage() {
                       kind="latest_available"
                       hint={ind.total_estate_area_km2 === null ? undefined : `${ind.total_estate_area_km2} km² combined`}
                     />
-                    {ind.source_data_date && (
-                      <div className="text-[10px] text-slate-600">
-                        JTC estate layer revision date: {ind.source_data_date}
-                      </div>
-                    )}
                     <div className="space-y-1">
-                      {ind.limitations.map((l) => (
+                      {ind.limitations.length > 0 && <Details>{ind.limitations.map((l) => (
                         <div key={l} className="text-[10px] text-slate-600 leading-4">{l}</div>
-                      ))}
+                      ))}</Details>}
                     </div>
                   </div>
                   <Card>
@@ -972,14 +966,13 @@ export default function LandPage() {
 
               {overview && overview.limitations.length > 0 && (
                 <div className="mt-4">
-                  <Notice>
-                    <div className="font-semibold text-slate-600 mb-1">How to read this page</div>
+                  <Details label="How to read this page" className="text-xs text-slate-600">
                     <ul className="list-disc list-inside space-y-0.5">
                       {overview.limitations.map((l) => (
                         <li key={l}>{l}</li>
                       ))}
                     </ul>
-                  </Notice>
+                  </Details>
                 </div>
               )}
             </Section>

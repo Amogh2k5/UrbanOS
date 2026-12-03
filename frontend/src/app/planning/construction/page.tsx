@@ -16,6 +16,7 @@ import {
   type ConstructionReport,
   type GreenMarkBuilding,
 } from "@/services/api";
+import Details from "@/components/common/Details";
 
 const integer = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("en-SG").format(value) : "Unavailable";
 
@@ -118,7 +119,7 @@ export default function ConstructionPage() {
             <h1 className="text-3xl font-bold text-slate-900 md:text-4xl">Construction Intelligence</h1>
             <p className="mt-2 max-w-3xl text-sm text-slate-500">
               Singapore construction activity monitoring, development pipeline statistics, and Green Mark-certified buildings.
-              Periodic statistics from official sources, not live project tracking.
+              Periodic statistics, not live project tracking.
             </p>
           </div>
           <button
@@ -417,51 +418,14 @@ export default function ConstructionPage() {
             </section>
           )}
 
-          {/* Data Sources */}
-          <section className={cardPanel}>
-            <header className="card-panel-header"><h2 className={cardHeader}>Data Sources</h2></header>
-            <div className="mt-4 overflow-auto">
-              <table className="w-full min-w-[800px] text-left text-sm">
-                <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="p-3">Dataset</th>
-                    <th className="p-3">Agency</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Records</th>
-                    <th className="p-3">Coverage</th>
-                    <th className="p-3">Last Updated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.sources.map((s) => (
-                    <tr key={s.key} className="border-t border-slate-100">
-                      <td className="p-3 font-medium">{s.name}</td>
-                      <td className="p-3">{s.agency}</td>
-                      <td className="p-3">
-                        <span className={`rounded-full px-2 py-0.5 text-xs ${
-                          s.status === "available" ? "bg-emerald-100 text-emerald-700" :
-                          s.status === "empty" ? "bg-amber-100 text-amber-700" :
-                          "bg-rose-100 text-rose-700"
-                        }`}>{s.status}</span>
-                      </td>
-                      <td className="p-3 text-right">{integer(s.record_count)}</td>
-                      <td className="p-3 text-xs text-slate-500">
-                        {s.coverage_start && s.coverage_end ? `${s.coverage_start.slice(0,10)} to ${s.coverage_end.slice(0,10)}` : "—"}
-                      </td>
-                      <td className="p-3 text-xs text-slate-500">{s.last_updated_at?.slice(0,10) ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           {/* Data Limitations */}
           <section className={cardPanel}>
             <header className="card-panel-header"><h2 className={cardHeader}>Data Limitations</h2></header>
-            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600">
+            <Details className="mt-4 text-slate-600">
+              <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-600">
               {report.limitations.map((x, i) => <li key={i}>{x}</li>)}
             </ul>
+            </Details>
           </section>
 
           {/* Insights */}

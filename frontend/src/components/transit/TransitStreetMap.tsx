@@ -318,7 +318,7 @@ export default function TransitStreetMap({
         {wantStops && stops.error ? <li role="alert" className="text-[#9f1239]">Bus stops can’t be shown. {stops.error}</li> : null}
         {showStops && view.zoom < STOP_ZOOM ? <li>Zoom in to see bus stops.</li> : null}
         {wantStops && stops.data?.truncated ? <li>Showing the first {stops.data.stops.length} stops here. Zoom in for the rest.</li> : null}
-        <li>Rail line and station positions: OpenStreetMap, 1 December 2026. Stations not yet open are left out. Hold Ctrl while scrolling to zoom.</li>
+        <li>Stations not yet open are left out. Hold Ctrl while scrolling to zoom.</li>
       </ul>
     </section>
   );

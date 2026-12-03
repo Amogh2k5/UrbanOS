@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Home, Building2, TrendingUp, Database, AlertCircle } from "lucide-react";
 import { fetchHousingReport, fetchHousingForecast, type HousingSource, type HousingForecast, type HousingForecastPoint } from "@/services/api";
+import Details from "@/components/common/Details";
 
 type TownPrice = { town: string; [key: string]: string | number | null };
 type HousingBlock = { block: string; street: string; town: string | null; year_completed: number | null; total_dwelling_units: number | null };
@@ -126,7 +127,7 @@ export default function HousingPage() {
             <header className="card-panel-header"><h2 className="font-semibold text-slate-900">Market indicators</h2></header>
             <div className="mt-3 space-y-4">
               <div className="flex gap-3"><TrendingUp className="text-secondary" size={20} /><div><div className="text-sm font-medium text-slate-900">Resale market</div><p className="mt-1 text-xs text-slate-500">{report.kpis.latest_median_resale_period ? `Latest available data: ${report.kpis.latest_median_resale_period}` : "Data unavailable"}</p></div></div>
-          <div className="flex gap-3"><Building2 className="text-secondary" size={20} /><div><div className="text-sm font-medium text-slate-900">Private residential</div><p className="mt-1 text-xs text-slate-500">{report.private_residential.note}</p></div></div>
+          <div className="flex gap-3"><Building2 className="text-secondary" size={20} /><div><div className="text-sm font-medium text-slate-900">Private residential</div><Details className="mt-1 text-xs text-slate-500">{report.private_residential.note}</Details></div></div>
               <div className="flex gap-3"><Database className="text-secondary" size={20} /><div><div className="text-sm font-medium text-slate-900">Rental / household context</div><p className="mt-1 text-xs text-slate-500">Unavailable unless a verified structured source is accessible. No stale values are substituted.</p></div></div>
             </div>
           </section>
@@ -172,12 +173,11 @@ export default function HousingPage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
-                <p className="text-xs text-amber-800"><strong>Limitations:</strong></p>
+              <Details label="Limitations" className="mt-4 text-amber-800">
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-amber-700">
                   {forecast?.limitations.map((lim, i) => <li key={i}>{lim}</li>)}
                 </ul>
-              </div>
+              </Details>
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
@@ -206,7 +206,7 @@ export default function HousingPage() {
               <div className="slate-card rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Property inventory rows</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.hdb_property_records)}</div></div>
               <div className="slate-card rounded-lg bg-slate-50 p-4"><div className="text-xs text-slate-500">Units summed in returned records</div><div className="mt-2 text-xl font-semibold text-slate-900">{integer(report.housing_stock.total_dwelling_units_in_records)}</div></div>
             </div>
-            <p className="mt-3 text-xs text-slate-500">{report.housing_stock.note || "Source status unavailable."}</p>
+            <Details className="mt-3 text-xs text-slate-500">{report.housing_stock.note || "Source status unavailable."}</Details>
             <h3 className="mb-2 mt-5 text-sm font-medium text-slate-900">Inventory units by source town label</h3>
             <div className="mt-3 max-h-64 space-y-2 overflow-auto">{report.housing_stock.town_unit_counts.slice().sort((a, b) => b.units - a.units).slice(0, 15).map((r) => <div key={r.town} className="grid grid-cols-[120px_1fr_70px] items-center gap-2 text-xs"><span className="truncate text-slate-500">{r.town}</span><div className="h-3 rounded bg-slate-100"><div className="h-3 rounded bg-card" style={{ width: `${Math.max(1, r.units / Math.max(1, ...report.housing_stock.town_unit_counts.map((x) => x.units)) * 100)}%` }} /></div><span className="text-right">{integer(r.units)}</span></div>)}</div>
           </section>
@@ -218,7 +218,7 @@ export default function HousingPage() {
                 { label: "Private residential", section: report.private_residential },
                 { label: "Supply pipeline", section: report.supply_pipeline },
                 { label: "Household context", section: report.household_context },
-              ].map(({ label, section }) => <div key={label} className="border-b border-slate-100 py-3 last:border-0"><div className="text-sm font-medium text-slate-900">{label}</div><p className="mt-1 text-xs leading-relaxed text-slate-500">{section.note || "Unavailable"}</p></div>)}
+              ].map(({ label, section }) => <div key={label} className="border-b border-slate-100 py-3 last:border-0"><div className="text-sm font-medium text-slate-900">{label}</div>{section.note ? <Details className="mt-1 text-xs leading-relaxed text-slate-500">{section.note}</Details> : <p className="mt-1 text-xs text-slate-500">Unavailable</p>}</div>)}
             </div>
           </section>
         </div>
@@ -237,7 +237,7 @@ export default function HousingPage() {
 
         <section className="card-panel rounded-xl p-5">
           <header className="card-panel-header"><h2 className="font-semibold text-slate-900">Data limitations</h2></header>
-          <ul className="mt-4 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-500">{report.limitations.map((x, i) => <li key={i}>{x}</li>)}</ul>
+          <Details className="mt-4 text-slate-600"><ul className="mt-4 list-disc space-y-1 pl-5 text-xs leading-relaxed text-slate-500">{report.limitations.map((x, i) => <li key={i}>{x}</li>)}</ul></Details>
         </section>
       </>}
     </div>

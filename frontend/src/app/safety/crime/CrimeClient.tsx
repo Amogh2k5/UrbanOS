@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { domainCardClass } from "@/components/city/presentation";
+import Details from "@/components/common/Details";
 
 interface CrimeReport {
   generated_at: string;
@@ -291,10 +292,11 @@ export default function CrimeClient({ initialData }: CrimeClientProps) {
 
         {data.limitations.length > 0 && (
           <div className="mt-4">
-            <h4 className="text-sm font-medium mb-2 text-slate-500">Limitations</h4>
-            <ul className="text-sm text-slate-600 list-disc list-inside space-y-1">
+            <Details label="Limitations" className="text-slate-500">
+              <ul className="text-sm text-slate-600 list-disc list-inside space-y-1">
               {data.limitations.map((lim, i) => <li key={i}>{lim}</li>)}
             </ul>
+            </Details>
           </div>
         )}
 
