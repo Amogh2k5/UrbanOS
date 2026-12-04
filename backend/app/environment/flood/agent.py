@@ -470,6 +470,23 @@ def _analyze_singapore_rainfall(snapshot: Optional[RainfallSnapshot]) -> Dict[st
     }
 
 
+def _forecast_periods(snapshot: WeatherLiveSnapshot) -> List[Dict[str, str]]:
+    """Each forecast period with its wording, naming regions only when they differ."""
+    found = []
+    for period in (snapshot.to_dict().get("periods") or []):
+        regions = {name: row.get("forecast_text") for name, row in (period.get("regions") or {}).items()
+                   if row.get("forecast_text")}
+        label = period.get("time_period_text")
+        if not label or not regions:
+            continue
+        if len(set(regions.values())) == 1:
+            forecast = next(iter(regions.values()))
+        else:
+            forecast = ", ".join(f"{name.title()}: {text}" for name, text in regions.items())
+        found.append({"label": str(label), "forecast": str(forecast)})
+    return found
+
+
 def _analyze_nea_weather(snapshot: Optional[WeatherLiveSnapshot]) -> Dict[str, Any]:
     """Analyze NEA weather for regional system evidence."""
     if not snapshot:
@@ -483,6 +500,7 @@ def _analyze_nea_weather(snapshot: Optional[WeatherLiveSnapshot]) -> Dict[str, A
         "wind_direction": snapshot.general.wind_direction,
         "temperature_high": snapshot.general.temperature_high_c,
         "temperature_low": snapshot.general.temperature_low_c,
+        "periods": _forecast_periods(snapshot),
     }
 
 
@@ -608,6 +626,7 @@ def build_report(state: FloodAgentState) -> FloodAgentState:
             rws = RegionalWeatherStatus(
 singapore_forecast_code=rws_data.get("forecast_code"),
             singapore_forecast_text=rws_data.get("forecast_text"),
+            periods=rws_data.get("periods") or [],
             singapore_wind_direction=rws_data.get("wind_direction"),
             singapore_temperature_high=rws_data.get("temperature_high"),
             singapore_temperature_low=rws_data.get("temperature_low"),
@@ -622,7 +641,7 @@ singapore_forecast_code=rws_data.get("forecast_code"),
         limitations = list(state.warnings)
         limitations.extend([
             "Past flood events are REFERENCE ONLY — never increase current risk",
-            "Singapore rainfall extrapolation: live API provides 5-min readings; rolling windows are approximated",
+            "Singapore rainfall extrapolation: only the latest 5-min readings are used; longer totals are not calculated",
             "Sumatra forecast from official BMKG API (27 locations, 5 regional groups)",
             "Regional weather systems from NEA 24h forecast (not live radar)",
             "PUB alerts from offline fixture in MVP (live API needs DATA_GOV_SG_API_KEY)",

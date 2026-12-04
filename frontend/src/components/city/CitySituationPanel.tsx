@@ -269,7 +269,7 @@ export default function CitySituationPanel({
         ) : error ? (
           <div data-testid="city-situation-error" className="flex items-start gap-3 text-sm text-rose-700">
             <TriangleAlert size={18} className="mt-0.5 shrink-0" />
-            <p>City assessment is temporarily unavailable. Cached domain summaries remain available.</p>
+            <p>City assessment is temporarily unavailable. Domain summaries remain available.</p>
           </div>
         ) : report && assessed ? (
           <div data-testid="city-situation-narrative" className="max-w-5xl">
@@ -291,7 +291,7 @@ export default function CitySituationPanel({
         ) : (
           <div data-testid="city-situation-unavailable" className="flex items-start gap-3 text-sm text-slate-600">
             <Info size={18} className="mt-0.5 shrink-0" />
-            <p>Data currently unavailable. Domain cards show cached information where available.</p>
+            <p>Data currently unavailable. Domain cards show information where available.</p>
           </div>
         )}
 

@@ -374,7 +374,7 @@ export default function LandPage() {
                 <Notice tone={status === "partial" ? "warn" : "error"}>
                   {status === "partial" ? (
                     <>
-                      <strong>Partial data.</strong> {degradedComponentCount != null ? `${degradedComponentCount} data component(s) are unavailable or stale. ` : "Some data components could not be retrieved. "}Missing
+                      <strong>Partial data.</strong> {degradedComponentCount != null ? `${degradedComponentCount} data component(s) are unavailable. ` : "Some data components could not be retrieved. "}Missing
                       datasets are left blank throughout this page — they are never shown as a zero value.
                     </>
                   ) : (

@@ -167,8 +167,7 @@ def check_air_quality(plan: EventPlan, now: datetime, source: Dict[str, Any]) ->
         return _unavailable("air", title, "current", "No air quality reading is available for your area's region.")
     newest = max(_dt(r["observed_at"]) for r in mine.values() if r.get("observed_at")) if any(r.get("observed_at") for r in mine.values()) else None
     if newest is None or now - newest > timedelta(hours=AIR_QUALITY_MAX_AGE_HOURS):
-        when = f"from {newest.astimezone(SG).strftime('%d %b, %I:%M %p').lstrip('0')}" if newest else "with no time given"
-        return _unavailable("air", title, "current", f"The newest air quality reading is {when}, too old to use, so no result is given.")
+        return _unavailable("air", title, "current", "No current air quality reading is available, so no result is given.")
     value = max(r["value"] for r in mine.values())
     names = _join([r.title() for r in mine])
     high = value > PM25_WATCH_ABOVE

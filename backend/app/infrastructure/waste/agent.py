@@ -212,7 +212,7 @@ def analyze_waste(state: WasteAgentState) -> WasteAgentState:
     warnings += [f"Data quality check failed: {c.key}" for c in dq.checks if not c.passed]
     limitations = [
         "All waste data is official annual statistics or static location/licence listings; nothing in this module is live.",
-        "Facility, collection-point and disposal-site layers are reference data with per-record dates from 2017-2022; they may not reflect today's network.",
+        "Facility, collection-point and disposal-site layers are reference data with per-record dates from 2017-2022.",
         "Domestic vs non-domestic waste, per-capita figures, landfill capacity, truck tracking and bin fill levels are not available as official open data and are not shown.",
         "Waste does not assess water, energy, flood, fire, roads or traffic; cross-domain reasoning is done by the City Coordinator.",
     ]

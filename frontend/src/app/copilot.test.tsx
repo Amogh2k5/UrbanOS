@@ -81,7 +81,7 @@ describe("Copilot UI", () => {
     await openCopilot();
     const intro = screen.getByTestId("copilot-intro");
     expect(intro.textContent).toContain("city data UrbanOS can retrieve");
-    expect(intro.textContent).toContain("may be incomplete or not current");
+    expect(intro.textContent).toContain("may be incomplete");
     expect(intro.textContent).toContain("not supported");
   });
 

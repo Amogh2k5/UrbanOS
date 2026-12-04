@@ -112,7 +112,7 @@ function Board({ code, arrivals }: { code: string; arrivals: LiveResult<BusArriv
       {arrivals.error && (
         <div role="alert" className={message}>
           <p className="font-semibold text-white">Bus arrivals are unavailable.</p>
-          <p className="mt-1">{arrivals.error} Old times are hidden so they are not mistaken for live ones.</p>
+          <p className="mt-1">{arrivals.error}</p>
         </div>
       )}
       {data && listed.length === 0 && (

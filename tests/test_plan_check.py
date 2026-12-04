@@ -175,7 +175,7 @@ def test_flood_alerts_are_only_a_concern_when_the_event_is_soon():
 def test_air_quality_older_than_three_hours_is_not_used():
     old = {"ok": True, "data": {"regions": {r: {"value": 9.0, "observed_at": "2026-12-01T22:00:00+08:00"} for r in areas.REGIONS}}}
     result = rules.check_air_quality(SOON, NOW, old)
-    assert result["status"] == "unavailable" and "too old" in result["summary"]
+    assert result["status"] == "unavailable" and "No current air quality reading" in result["summary"]
 
 
 def test_fresh_air_quality_is_context_and_only_high_readings_soon_are_flagged():

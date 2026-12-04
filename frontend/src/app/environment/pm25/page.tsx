@@ -136,7 +136,7 @@ export default function PollutionPage() {
                 </h3>
                 <div className="flex items-center gap-2 text-xs text-primary font-mono bg-primary/5 px-3 py-1 rounded">
                   <Zap size={12} className="text-primary" />
-                  <span>1-Hour PM2.5 · {isCurrent ? 'Real-time' : 'Not current'}</span>
+                  <span>1-Hour PM2.5{isCurrent ? ' · Real-time' : ''}</span>
                 </div>
               </div>
               

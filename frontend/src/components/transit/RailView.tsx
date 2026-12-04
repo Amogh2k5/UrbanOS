@@ -67,13 +67,7 @@ function StationStrip({ line, crowd, alerts, selected, onSelect }: {
   line: RailLine; crowd: LiveResult<Crowd>; alerts: TrainAlerts | null; selected: string; onSelect: (code: string) => void;
 }) {
   const affected = affectedStations(alerts, line);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const data = crowd.data;
-  const old = Boolean(data?.period_end && now - new Date(data.period_end).getTime() > 20 * 60_000);
   const period = data?.period_start && data.period_end
     ? `LTA reading for ${clockTime(data.period_start)} to ${clockTime(data.period_end)}`
     : crowd.loading ? "Loading" : "Not available";
@@ -92,7 +86,6 @@ function StationStrip({ line, crowd, alerts, selected, onSelect }: {
         <span className="text-xs text-slate-500">{period}</span>
       </div>
       {crowd.error && <p role="alert" className="mt-2 text-sm text-[#9f1239]">Station crowding is unavailable. {crowd.error}</p>}
-      {old && <p className="mt-2 text-sm text-[#92400e]">This reading is more than 20 minutes old.</p>}
       {data?.warnings.map((w) => <p key={w} className="mt-2 text-sm text-[#92400e]">{w}</p>)}
       <div className="mt-3 overflow-x-auto pb-3">
         <ol className="relative flex w-max">

@@ -79,6 +79,7 @@ class RegionalWeatherStatus(BaseModel):
     """Regional weather system status from NEA 24h forecast + regional APIs."""
     singapore_forecast_code: Optional[str] = None
     singapore_forecast_text: Optional[str] = None
+    periods: List[Dict[str, str]] = []
     singapore_wind_direction: Optional[str] = None
     singapore_temperature_high: Optional[float] = None
     singapore_temperature_low: Optional[float] = None

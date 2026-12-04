@@ -46,6 +46,7 @@ interface RegionRainfall {
 interface RegionalWeather {
   singapore_forecast_code?: string;
   singapore_forecast_text?: string;
+  periods?: { label: string; forecast: string }[];
   singapore_wind_direction?: string;
   singapore_temperature_high?: number;
   singapore_temperature_low?: number;
@@ -209,44 +210,12 @@ export default function FloodPage() {
             </h3>
             {data.singapore_rainfall?.available ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
-                  {data.singapore_rainfall.peak_5m_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Peak 5m</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.peak_5m_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                  {data.singapore_rainfall.max_15m_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 15m</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.max_15m_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                  {data.singapore_rainfall.max_1h_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 1h</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.max_1h_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                  {data.singapore_rainfall.max_3h_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 3h</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.max_3h_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                  {data.singapore_rainfall.max_6h_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 6h</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.max_6h_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                  {data.singapore_rainfall.max_24h_mm !== undefined && (
-                    <div className={`${domainCardClass("flood", "p-2 rounded")}`}>
-                      <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 24h</div>
-                      <div className="font-mono text-lg text-white">{data.singapore_rainfall.max_24h_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
-                    </div>
-                  )}
-                </div>
+                {data.singapore_rainfall.peak_5m_mm !== undefined && (
+                  <div className={domainCardClass("flood", "p-3 rounded")}>
+                    <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Highest 5-minute reading</div>
+                    <div className="font-mono text-2xl text-white">{data.singapore_rainfall.peak_5m_mm.toFixed(1)} <span className="text-xs text-white/90">mm</span></div>
+                  </div>
+                )}
                 <div className="flex justify-between items-center text-xs text-slate-500">
                   <span>Stations with Rain: <span className="text-primary font-mono">{data.singapore_rainfall.stations_with_rain ?? 0}</span> / {data.singapore_rainfall.stations_reporting ?? 0}</span>
                 </div>
@@ -274,9 +243,20 @@ export default function FloodPage() {
                 </h3>
                 <span className="px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] tracking-wider font-bold">FORECAST</span>
               </div>
-              <div className="text-base font-medium text-amber-800 bg-amber-50 p-3 rounded border border-amber-200/50">
-                {data.regional_weather.singapore_forecast_text}
-              </div>
+              {data.regional_weather.periods?.length ? (
+                <ul className="space-y-1.5 text-sm">
+                  {data.regional_weather.periods.map((period) => (
+                    <li key={period.label} className="flex flex-wrap justify-between gap-x-3 rounded border border-slate-200 bg-slate-50 p-2">
+                      <span className="text-slate-600">{period.label}</span>
+                      <span className="font-medium text-slate-900">{period.forecast}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="text-base font-medium text-amber-800 bg-amber-50 p-3 rounded border border-amber-200/50">
+                  {data.regional_weather.singapore_forecast_text}
+                </div>
+              )}
               <div className="text-[10px] text-amber-500 mt-2 text-center">
                 <span className="font-bold">24-Hour Forecast</span> — Not Current Rainfall
               </div>
@@ -292,7 +272,7 @@ export default function FloodPage() {
             {data.sumatra_rainfall?.available ? (
               <div className="space-y-4">
                 <div className={domainCardClass("flood", "p-3 rounded")}>
-                  <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Max 1h</div>
+                  <div className="text-[10px] text-white/90 uppercase tracking-wider mb-1">Highest forecast rainfall</div>
                   <div className="font-mono text-2xl text-white">{data.sumatra_rainfall.max_1h_mm?.toFixed(1) ?? '0.0'} <span className="text-xs text-white/90">mm</span></div>
                 </div>
                 <div className="text-xs text-slate-500 font-mono">

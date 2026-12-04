@@ -80,9 +80,6 @@ export default function DomainKpiGrid({
         >
           Domain Performance
         </h3>
-        <span className="text-[10px] font-medium text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-md">
-          Cached summaries or unavailable
-        </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -198,13 +195,9 @@ export default function DomainKpiGrid({
                     Updated {formatTimestamp(mod.updated_at)}
                   </p>
                 )}
-                {mod.data_state && (
+                {mod.data_state && mod.data_state !== "stale" && (
                   <p data-testid="kpi-data-state" className="mt-2 text-[10px] text-slate-500">
-                    {mod.data_state === "stale" && mod.age_seconds != null
-                      ? `Stale data · ${Math.round(mod.age_seconds / 60)} min old`
-                      : mod.data_state === "stale"
-                        ? "Stale data"
-                        : mod.data_state === "partial"
+                    {mod.data_state === "partial"
                           ? "Partial data"
                           : mod.data_state === "unavailable"
                             ? "Data unavailable"

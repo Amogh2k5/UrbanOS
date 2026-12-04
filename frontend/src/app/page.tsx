@@ -328,7 +328,7 @@ export default function OverviewPage() {
                 </p>
                 <p className="text-xs text-white/70 leading-relaxed">
                   Answers use the city data UrbanOS can retrieve, which may be
-                  incomplete or not current. With live lookups on, it can check bus
+                  incomplete. With live lookups on, it can check bus
                   arrivals and compare places for an event. What-if simulation and
                   operational actions are not supported.
                 </p>

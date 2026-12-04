@@ -434,7 +434,7 @@ export default function WastePage() {
             {/* Infrastructure map (only when real coordinates were loaded) */}
             <Section id="infrastructure" title="WASTE INFRASTRUCTURE" icon={<MapPin size={16} className="text-primary" />} kind={report.infrastructure.data_kind}>
               <Notice tone="info">
-                <div>Static location listings (record dates {report.infrastructure.kinds.map((k) => k.record_date_max).filter(Boolean).sort()[0]?.slice(0, 4) ?? "—"}–{report.infrastructure.kinds.map((k) => k.record_date_max).filter(Boolean).sort().slice(-1)[0]?.slice(0, 4) ?? "—"}). Locations may be out of date; no fill levels or collection activity are available.</div>
+                <div>Static location listings (record dates {report.infrastructure.kinds.map((k) => k.record_date_max).filter(Boolean).sort()[0]?.slice(0, 4) ?? "—"}–{report.infrastructure.kinds.map((k) => k.record_date_max).filter(Boolean).sort().slice(-1)[0]?.slice(0, 4) ?? "—"}). No fill levels or collection activity are available.</div>
               </Notice>
               {layersLoading && (
                 <div className="mt-2">
@@ -474,7 +474,6 @@ export default function WastePage() {
                             <span className="font-mono text-slate-600">{k.status === "unavailable" ? "unavailable" : k.status === "loading" ? "loading…" : fmt(k.count, 0)}</span>
                             <span className="block text-[10px] text-slate-600">
                               {k.record_date_max ? `records dated ${k.record_date_min?.slice(0, 4)}${k.record_date_min?.slice(0, 4) !== k.record_date_max.slice(0, 4) ? `–${k.record_date_max.slice(0, 4)}` : ""}` : "no record dates"}
-                              {k.status === "stale_cache" && " · cached copy"}
                             </span>
                           </span>
                         </label>

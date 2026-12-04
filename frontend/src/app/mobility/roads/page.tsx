@@ -13,7 +13,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { domainCardClass } from '@/components/city/presentation';
-import { formatSingaporeDate, formatSingaporeDateTime } from '@/services/time';
+import { formatSingaporeDate } from '@/services/time';
 import {
   fetchRoadWorks,
   fetchRoadOpenings,
@@ -339,12 +339,9 @@ export default function RoadsPage() {
             <span>Road Speed Context{speedContext && !speedContext.is_stale ? ' (Live)' : ''}</span>
           </h3>
 
-          {speedContext && (speedContext.is_stale || speedContext.refreshing || speedContext.refresh_error) && (
+          {speedContext && (speedContext.refreshing || speedContext.refresh_error) && (
             <div role="status" className="mb-3 rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-800">
-              {speedContext.is_stale && (speedContext.observed_at
-                ? `Not live: these speeds come from traffic readings taken ${formatSingaporeDateTime(speedContext.observed_at)} SGT. `
-                : 'No traffic readings are available yet. ')}
-              {speedContext.refreshing && 'Fetching newer readings from LTA; this takes a few minutes. '}
+              {speedContext.refreshing && 'Fetching readings from LTA; this takes a few minutes. '}
               {speedContext.refresh_error}
             </div>
           )}
